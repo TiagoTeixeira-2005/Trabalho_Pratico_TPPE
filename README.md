@@ -3,6 +3,17 @@
 **Grupo:** _(nome do grupo)_
 **Integrantes (8):** _(nome, matrícula, @usuário no Git)_
 
+| Nome | Matrícula | @usuário no Git |
+|------|-----------|-----------------|
+| Arthur Guilherme Aquino Santos |  231037656  | ArthurGuilher62 |
+| Caio Lucas Messias Sabino |  231026302  | caiomsabino |
+| João Carlos Lobo Sousa Monteiro |  231012245  |   |
+| João Victor Pires Sapiência Santos |  231026400  | JoaoSapiencia |
+| Leonardo Porporati Barcellos |  231039113  | oyLeonardo |
+| Matheus de Alcântara da Silva Campos |  231026509  | matheusdealcantara |
+| Tiago Lemes Teixeira |  231026581  | TiagoTeixeira-2005 |
+| Vilmar José Fagundes dos Passos Junior |  231026590  | VilmarFagundes |
+
 > Este relatório é o seu roteiro para a defesa oral. Preencha com **fatos verificáveis** (hashes de commit, nomes de testes). Ele não substitui o domínio individual do código.
 
 ## 1. Visão geral da arquitetura
