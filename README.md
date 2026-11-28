@@ -24,7 +24,9 @@ _Em até 10 linhas: antes (o legado) e depois (suas classes e responsabilidades)
 
 | # | Smell encontrado (nome do catálogo) | Onde estava | Refatoração aplicada (nome) | Teste que protegeu | Commit |
 |---|---|---|---|---|---|
-| 1 | | | | | |
+| 1 | *Large Class* / *Long Method* | `SistemaCompras.java` (consolidação do lote e processamento/validação de cotações nas RN-03 e RN-04) | | | |
+| 2 | *Primitive Obsession* | `SistemaCompras.java` e `Mercado.java` (uso direto de `Map` para representar o lote e os preços cotados) |  | | |
+| 3 | *Feature Envy* | `SistemaCompras.java` (inspecionando dados e validando regras internas dos retornos de `Mercado.java` na RN-04) |  | | |
 
 ## 3. TDD: regra por regra
 
