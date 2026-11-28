@@ -24,7 +24,9 @@ _Em até 10 linhas: antes (o legado) e depois (suas classes e responsabilidades)
 
 | # | Smell encontrado (nome do catálogo) | Onde estava | Refatoração aplicada (nome) | Teste que protegeu | Commit |
 |---|---|---|---|---|---|
-| 1 | | | | | |
+| 1 | Método Longo | `fecharRodada()`, linhas 31 a 118 de `SistemaCompras` | | | |
+| 2 | Classe Grande ou Inchada | `SistemaCompras()` concentra recebimento, cotação, compra, rateio e persistência| | | |
+| 3 | Comentários como indício de refatoração | `// compra` (73), `// divide entre os compradores` (89), `// pede cotacao pra todo mundo`(45)| | | |
 
 ## 3. TDD: regra por regra
 
