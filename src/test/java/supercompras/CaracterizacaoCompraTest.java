@@ -1,7 +1,9 @@
 package supercompras;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import java.math.BigDecimal;
@@ -118,5 +120,37 @@ public class CaracterizacaoCompraTest {
         assertEquals("null-ana", r.getPedidos().get(0).getId());
         assertEquals("o pedido é persistido mesmo sem protocolo", 1, repo.salvos.size());
         assertTrue("a rodada é encerrada (listas limpas)", sistema.listas.isEmpty());
+    }
+
+    @Test
+    public void legado_semCotacaoValida_terminaEmNullPointerException() {
+        MercadoStub mercado = new MercadoStub("Mercado A", precos("LEI-0001", "2.50"), "1.00");
+        mercado.cotacaoFalha = true;
+        RepoGravador repo = new RepoGravador();
+        SistemaCompras sistema = new SistemaCompras(List.of(mercado), repo);
+        sistema.receberLista("ana", itens("LEI-0001", 2));
+        assertThrows(NullPointerException.class, sistema::fecharRodada);
+        assertEquals("nenhuma compra foi tentada", 0, mercado.chamadasComprar);
+        assertTrue("nada foi persistido", repo.salvos.isEmpty());
+        assertFalse("a lista de ana continua pendente (não foi limpa)", sistema.listas.isEmpty());
+    }
+
+    @Test
+    public void legado_semNenhumMercado_terminaEmNullPointerException() {
+        RepoGravador repo = new RepoGravador();
+        SistemaCompras sistema = new SistemaCompras(new ArrayList<Mercado>(), repo);
+        sistema.receberLista("ana", itens("LEI-0001", 2));
+        assertThrows(NullPointerException.class, sistema::fecharRodada);
+        assertTrue(repo.salvos.isEmpty());
+    }
+
+    @Test
+    public void legado_semCotacaoValida_naoLancaSemCotacaoValidaException() {
+        MercadoStub mercado = new MercadoStub("Mercado A", precos("LEI-0001", "2.50"), "1.00");
+        mercado.cotacaoFalha = true;
+        SistemaCompras sistema = new SistemaCompras(List.of(mercado), new RepoGravador());
+        sistema.receberLista("ana", itens("LEI-0001", 2));
+        RuntimeException e = assertThrows(RuntimeException.class, sistema::fecharRodada);
+        assertEquals(NullPointerException.class, e.getClass());
     }
 }
