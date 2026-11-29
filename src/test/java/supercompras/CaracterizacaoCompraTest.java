@@ -119,7 +119,7 @@ public class CaracterizacaoCompraTest {
         assertNull(r.getPedidos().get(0).getProtocolo());
         assertEquals("null-ana", r.getPedidos().get(0).getId());
         assertEquals("o pedido é persistido mesmo sem protocolo", 1, repo.salvos.size());
-        assertTrue("a rodada é encerrada (listas limpas)", sistema.listas.isEmpty());
+        assertTrue("a rodada é encerrada: nova chamada não encontra listas", sistema.fecharRodada().getPedidos().isEmpty());
     }
 
     @Test
@@ -132,7 +132,11 @@ public class CaracterizacaoCompraTest {
         assertThrows(NullPointerException.class, sistema::fecharRodada);
         assertEquals("nenhuma compra foi tentada", 0, mercado.chamadasComprar);
         assertTrue("nada foi persistido", repo.salvos.isEmpty());
-        assertFalse("a lista de ana continua pendente (não foi limpa)", sistema.listas.isEmpty());
+        mercado.cotacaoFalha = false;
+        mercado.protocolo = "PROTO-1";
+        ResultadoRodada nova = sistema.fecharRodada();
+        assertEquals("a lista de ana continuou pendente", 1, nova.getPedidos().size());
+        assertEquals("PROTO-1-ana", nova.getPedidos().get(0).getId());
     }
 
     @Test
@@ -152,5 +156,55 @@ public class CaracterizacaoCompraTest {
         sistema.receberLista("ana", itens("LEI-0001", 2));
         RuntimeException e = assertThrows(RuntimeException.class, sistema::fecharRodada);
         assertEquals(NullPointerException.class, e.getClass());
+    }
+
+    @Test
+    public void legado_compraFalha_geraProtocoloNullEPedidoNullAna() {
+        MercadoStub mercado = new MercadoStub("Mercado A", precos("LEI-0001", "2.50"), "1.00");
+        mercado.falhaNaCompra = new MercadoIndisponivelException("mercado fora do ar");
+        RepoGravador repo = new RepoGravador();
+        SistemaCompras sistema = new SistemaCompras(List.of(mercado), repo);
+        sistema.receberLista("ana", itens("LEI-0001", 2));
+        ResultadoRodada r = sistema.fecharRodada();
+        assertEquals(1, mercado.chamadasComprar);
+        assertNull(r.getProtocolo());
+        assertEquals(1, r.getPedidos().size());
+        Pedido p = r.getPedidos().get(0);
+        assertEquals("null-ana", p.getId());
+        assertNull(p.getProtocolo());
+        assertEquals("Mercado A", p.getMercado());
+        assertEquals("pedido de compra que falhou é persistido", 1, repo.salvos.size());
+        assertEquals("null-ana", repo.salvos.get(0).getId());
+        assertTrue("a rodada é encerrada mesmo sem compra", sistema.fecharRodada().getPedidos().isEmpty());
+    }
+
+    @Test
+    public void legado_compraLancaRuntimeException_tambemViraProtocoloNull() {
+        MercadoStub mercado = new MercadoStub("Mercado A", precos("LEI-0001", "2.50"), "1.00");
+        mercado.falhaNaCompra = new IllegalStateException("erro inesperado");
+        RepoGravador repo = new RepoGravador();
+        SistemaCompras sistema = new SistemaCompras(List.of(mercado), repo);
+        sistema.receberLista("ana", itens("LEI-0001", 2));
+        ResultadoRodada r = sistema.fecharRodada();
+        assertNull(r.getProtocolo());
+        assertEquals("null-ana", r.getPedidos().get(0).getId());
+        assertEquals(1, repo.salvos.size());
+    }
+
+    @Test
+    public void legado_compraFalha_naoTentaOutroMercado() {
+        MercadoStub barato = new MercadoStub("Barato", precos("LEI-0001", "2.00"), "1.00");
+        barato.falhaNaCompra = new MercadoIndisponivelException("falhou");
+        MercadoStub caro = new MercadoStub("Caro", precos("LEI-0001", "3.00"), "1.00");
+        caro.protocolo = "PROTO-CARO";
+        RepoGravador repo = new RepoGravador();
+        SistemaCompras sistema = new SistemaCompras(List.of(barato, caro), repo);
+        sistema.receberLista("ana", itens("LEI-0001", 2));
+        ResultadoRodada r = sistema.fecharRodada();
+        assertEquals(1, barato.chamadasComprar);
+        assertEquals("o segundo mercado nunca é tentado", 0, caro.chamadasComprar);
+        assertEquals("Barato", r.getMercadoVencedor());
+        assertNull(r.getProtocolo());
+        assertEquals("null-ana", r.getPedidos().get(0).getId());
     }
 }
