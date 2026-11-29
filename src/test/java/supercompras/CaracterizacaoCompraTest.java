@@ -207,4 +207,31 @@ public class CaracterizacaoCompraTest {
         assertNull(r.getProtocolo());
         assertEquals("null-ana", r.getPedidos().get(0).getId());
     }
+
+    @Test
+    public void legado_compraBemSucedida_umComprador() {
+        MercadoStub mercado = new MercadoStub("Mercado A", precos("LEI-0001", "2.50"), "1.00");
+        mercado.protocolo = "PROTO-1";
+        RepoGravador repo = new RepoGravador();
+        SistemaCompras sistema = new SistemaCompras(List.of(mercado), repo);
+        sistema.receberLista("ana", itens("LEI-0001", 2));
+        ResultadoRodada r = sistema.fecharRodada();
+        assertEquals("Mercado A", r.getMercadoVencedor());
+        assertEquals("PROTO-1", r.getProtocolo());
+        assertValor("6.00", r.getTotalLote());
+        assertEquals(1, r.getPedidos().size());
+        Pedido p = r.getPedidos().get(0);
+        assertEquals("PROTO-1-ana", p.getId());
+        assertEquals("ana", p.getCompradorId());
+        assertEquals("Mercado A", p.getMercado());
+        assertEquals("PROTO-1", p.getProtocolo());
+        assertEquals(itens("LEI-0001", 2), p.getItens());
+        assertValor("5.00", p.getValoresPorSku().get("LEI-0001"));
+        assertValor("5.00", p.getSubtotal());
+        assertValor("1.00", p.getFrete());
+        assertValor("6.00", p.getTotal());
+        assertEquals(1, repo.salvos.size());
+        assertEquals("PROTO-1-ana", repo.salvos.get(0).getId());
+        assertTrue("rodada encerrada: nova chamada não encontra listas", sistema.fecharRodada().getPedidos().isEmpty());
+    }
 }
