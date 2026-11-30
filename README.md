@@ -7,7 +7,7 @@
 |------|-----------|-----------------|
 | Arthur Guilherme Aquino Santos |  231037656  | ArthurGuilher62 |
 | Caio Lucas Messias Sabino |  231026302  | caiomsabino |
-| João Carlos Lobo Sousa Monteiro |  231012245  |   |
+| João Carlos Lobo Sousa Monteiro |  231012245  |  joaolobo10 |
 | João Victor Pires Sapiência Santos |  231026400  | JoaoSapiencia |
 | Leonardo Porporati Barcellos |  231039113  | oyLeonardo |
 | Matheus de Alcântara da Silva Campos |  231026509  | matheusdealcantara |
