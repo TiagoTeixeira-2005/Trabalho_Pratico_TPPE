@@ -24,7 +24,11 @@ _Em até 10 linhas: antes (o legado) e depois (suas classes e responsabilidades)
 
 | # | Smell encontrado (nome do catálogo) | Onde estava | Refatoração aplicada (nome) | Teste que protegeu | Commit |
 |---|---|---|---|---|---|
-| 1 | | | | | |
+| 1 | Falta de barricada (validação na fronteira) | `SistemaCompras.receberLista`, linhas 22-28: aceita qualquer identificador de comprador (maiúsculas, vazio, nulo, espaços, `\n`, acentos, dígitos de outros alfabetos) | Extrair Classe (`ValidadorEntrada`) + validação via TDD da RN-01 | `CaracterizacaoIdCompradorTest` | |
+| 2 | Exposição de estrutura interna (aliasing) | `SistemaCompras.receberLista`, linha 27 (`listas.put(compradorId, itens)` guarda o mapa do chamador sem cópia) e `fecharRodada`, linha 97 (`p.setItens(l)` repassa o mesmo mapa ao `Pedido`) | Cópia defensiva (`Map.copyOf`) da entrada validada | `CaracterizacaoListaDuplicadaEAliasingTest` | |
+| 3 | Campo público | `SistemaCompras`, linha 13 (`public Map<String, Map<String, Integer>> listas`) | Encapsular Campo | `CaracterizacaoListaDuplicadaEAliasingTest` | |
+| 4 | Estado estático + código morto | `SistemaCompras`, linhas 14 e 32 (`static int contador` é incrementado e nunca lido, e é compartilhado entre instâncias) | Remover código morto | `CaracterizacaoIdCompradorTest`, `CaracterizacaoListaDuplicadaEAliasingTest` | |
+| 5 | Comentário redundante | `SistemaCompras`, linha 21 (`// recebe a lista de um comprador` repete o nome do método) | Remover comentário | — | |
 
 ## 3. TDD: regra por regra
 
