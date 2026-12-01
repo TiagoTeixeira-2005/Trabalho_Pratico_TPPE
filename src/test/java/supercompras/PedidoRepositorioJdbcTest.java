@@ -1,0 +1,79 @@
+package supercompras;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
+
+import java.math.BigDecimal;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.List;
+import java.util.UUID;
+
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+
+public class PedidoRepositorioJdbcTest {
+	
+	private Connection conexao;
+	private PedidoRepositorioJdbc repositorio;
+	
+	@Before
+	public void prepararBase() throws SQLException {
+		
+		String url = "jdbc:h2:mem:supercompras_" + UUID.randomUUID().toString().replace("-", "") + ";DB_CLOSE_DELAY=-1";
+		conexao = DriverManager.getConnection(url);
+		repositorio = new PedidoRepositorioJdbc(conexao);
+	}
+	
+	@After
+	public void fecharBase() throws SQLException {
+		
+		if(conexao != null && !conexao.isClosed()) {
+			try (Statement state = conexao.createStatement()){
+				state.execute("DROP ALL OBJECTS");
+			}
+			conexao.close();
+		}
+	}
+	
+	private static Pedido novoPedido(String id, String comprador, String mercado) {
+		
+		Pedido pedido = new Pedido();
+		pedido.setId(id);
+		pedido.setCompradorId(comprador);
+		pedido.setMercado(mercado);
+		pedido.setProtocolo("PROTO-"+id);
+		pedido.setSubtotal(new BigDecimal("10.00"));
+		pedido.setFrete(new BigDecimal("2.00"));
+		pedido.setTotal(new BigDecimal("12.00"));
+		pedido.getItens().put("SKU1", 2);
+		pedido.getValoresPorSku().put("SKU1", new BigDecimal("10.00"));
+		return pedido;
+	}
+	
+	@Test
+	public void Legado_salvaEBuscaPedidoComItens() {
+		
+		repositorio.salvar(novoPedido("p1-ana","ana", "Mercado Central"));
+		
+		List<Pedido> encontrados = repositorio.buscarPorComprador("ana");
+		assertEquals(1,encontrados.size());
+		
+		Pedido pedido = encontrados.get(0);
+		assertEquals("p1-ana", pedido.getId());
+		assertEquals("ana", pedido.getCompradorId());
+		assertEquals("Mercado Central", pedido.getMercado());
+		assertEquals("PROTO-p1-ana", pedido.getProtocolo());
+		assertEquals(new BigDecimal("10.00"), pedido.getSubtotal());
+		assertEquals(new BigDecimal("2.00"), pedido.getFrete());
+		assertEquals(new BigDecimal("12.00"), pedido.getTotal());
+		assertEquals(1, pedido.getItens().size());
+		assertEquals(Integer.valueOf(2), pedido.getItens().get("SKU1"));
+		assertEquals(new BigDecimal("10.00"), pedido.getValoresPorSku().get("SKU1"));
+	}
+	
+}
