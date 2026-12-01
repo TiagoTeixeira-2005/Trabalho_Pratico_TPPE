@@ -94,4 +94,12 @@ public class PedidoRepositorioJdbcTest {
 		assertEquals("null", encontrados.get(0).getProtocolo());
 	}
 	
+	@Test
+	public void legado_AspaSimplesFalhaGravacao() {
+		
+		Pedido pedido = novoPedido("p2-ana","ana","Mercado d'agua");
+		repositorio.salvar(pedido);
+		assertTrue(repositorio.buscarPorComprador("ana").isEmpty());
+	}
+	
 }
