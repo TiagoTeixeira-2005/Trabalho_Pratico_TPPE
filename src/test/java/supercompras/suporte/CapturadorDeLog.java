@@ -1,4 +1,4 @@
-package supercompras;
+package supercompras.suporte;
 
 import java.util.ArrayList;
 import java.util.Collections;

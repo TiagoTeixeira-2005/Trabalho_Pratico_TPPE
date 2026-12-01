@@ -1,4 +1,4 @@
-package supercompras;
+package supercompras.caracterizacao.entrada;
 
 import static org.junit.Assert.assertTrue;
 
@@ -13,6 +13,13 @@ import java.util.Map;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
+
+import supercompras.Mercado;
+import supercompras.MercadoIndisponivelException;
+import supercompras.Pedido;
+import supercompras.PedidoRepositorio;
+import supercompras.SistemaCompras;
+import supercompras.suporte.CapturadorDeLog;
 
 /**
  * CARACTERIZAÇÃO (dupla A, Vilmar): registra como o legado faz "log" HOJE.

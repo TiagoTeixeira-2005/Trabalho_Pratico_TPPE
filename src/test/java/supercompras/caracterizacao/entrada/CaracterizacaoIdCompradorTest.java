@@ -1,4 +1,4 @@
-package supercompras;
+package supercompras.caracterizacao.entrada;
 
 import static org.junit.Assert.assertEquals;
 
@@ -8,6 +8,11 @@ import java.util.List;
 import java.util.Map;
 
 import org.junit.Test;
+
+import supercompras.Mercado;
+import supercompras.Pedido;
+import supercompras.PedidoRepositorio;
+import supercompras.SistemaCompras;
 
 /**
  * CARACTERIZAÇÃO (dupla A, Caio): registra o que o legado faz HOJE com o identificador do comprador.
