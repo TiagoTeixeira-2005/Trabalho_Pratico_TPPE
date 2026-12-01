@@ -27,6 +27,60 @@ public class CaracterizacaoCotacaoTest {
         return sistema;
     }
 
+    // legado: comportamento correto (soma por SKU), mas acoplado em fecharRodada
+    @Test
+    public void deveSomarQuantidadesPorSkuEntreListas() {
+        MercadoFalso mercado = new MercadoFalso("Mercado",
+                Map.of("LEI-0001", new BigDecimal("4.50"),
+                       "ARR-0002", new BigDecimal("10.00"),
+                       "FEI-0003", new BigDecimal("7.00")),
+                "0.00", "P1");
+
+        SistemaCompras sistema = new SistemaCompras(List.of(mercado), new RepositorioNulo());
+        sistema.receberLista("ana", Map.of("LEI-0001", 2, "ARR-0002", 3));
+        sistema.receberLista("bruno", Map.of("LEI-0001", 3, "FEI-0003", 1));
+
+        sistema.fecharRodada();
+
+        assertEquals(Integer.valueOf(5), mercado.loteRecebido.get("LEI-0001"));
+        assertEquals(Integer.valueOf(3), mercado.loteRecebido.get("ARR-0002"));
+        assertEquals(Integer.valueOf(1), mercado.loteRecebido.get("FEI-0003"));
+    }
+
+    // legado: viola RN-04 (captura Throwable, engolindo tanto Exception quanto Error)
+    @Test
+    public void excecaoEErrorDoMercadoSaoEngolidos() {
+        MercadoFalso indisponivel = new MercadoFalso("Indisponivel", Map.of(), "0.00", "P1");
+        indisponivel.aoCotar(itens -> {
+            throw new MercadoIndisponivelException("fora do ar");
+        });
+
+        MercadoFalso erroJvm = new MercadoFalso("ErroJvm", Map.of(), "0.00", "P2");
+        erroJvm.aoCotar(itens -> {
+            throw new OutOfMemoryError("falha grave");
+        });
+
+        MercadoFalso valido = new MercadoFalso("Valido",
+                Map.of("ARROZ", new BigDecimal("5.00"), "FEIJAO", new BigDecimal("8.00")), "0.00", "P3");
+
+        ResultadoRodada resultado = sistemaCom(indisponivel, erroJvm, valido).fecharRodada();
+
+        assertEquals("Valido", resultado.getMercadoVencedor());
+    }
+
+    // legado: viola RN-03 (entrega TreeMap mutável ao mercado)
+    @Test
+    public void loteEntregueAoMercadoEhMutavel() {
+        MercadoFalso mercado = new MercadoFalso("Mercado",
+                Map.of("ARROZ", new BigDecimal("5.00"), "FEIJAO", new BigDecimal("8.00")), "0.00", "P1");
+        SistemaCompras sistema = sistemaCom(mercado);
+
+        sistema.fecharRodada();
+
+        mercado.loteRecebido.put("ARROZ", 999);
+        assertEquals(Integer.valueOf(999), mercado.loteRecebido.get("ARROZ"));
+    }
+
     // legado: viola RN-04
     @Test
     public void skuAusenteCustaZeroEVence() {
