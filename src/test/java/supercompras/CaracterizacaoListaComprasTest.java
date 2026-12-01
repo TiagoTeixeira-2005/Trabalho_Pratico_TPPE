@@ -15,8 +15,7 @@ import org.junit.Test;
  * CARACTERIZAÇÃO (dupla A, Vilmar): registra o que o legado faz HOJE com o CONTEÚDO da lista de compras.
  *
  * Todos estes testes passam no legado e documentam comportamento ERRADO: receberLista guarda qualquer mapa,
- * sem olhar SKU, quantidade nem tamanho. Na Fase 3, o commit test: da RN-02 (parte 1) substitui esta classe
- * inteira por testes que exigem EntradaInvalidaException.
+ * sem olhar SKU, quantidade nem tamanho.
  *
  * Smells associados:
  *  - Falta de barricada na fronteira: SistemaCompras.receberLista, linhas 22-28.
@@ -95,7 +94,6 @@ public class CaracterizacaoListaComprasTest {
         return itens;
     }
 
-    // ---------- SKU (formato [A-Z]{3}-[0-9]{4}) ----------
 
     // legado: viola RN-02 (SKU só com letras maiúsculas)
     @Test
