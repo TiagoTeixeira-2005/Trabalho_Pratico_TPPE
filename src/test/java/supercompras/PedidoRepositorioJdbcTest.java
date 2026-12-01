@@ -56,7 +56,7 @@ public class PedidoRepositorioJdbcTest {
 	}
 	
 	@Test
-	public void Legado_salvaEBuscaPedidoComItens() {
+	public void legado_salvaEBuscaPedidoComItens() {
 		
 		repositorio.salvar(novoPedido("p1-ana","ana", "Mercado Central"));
 		
@@ -74,6 +74,24 @@ public class PedidoRepositorioJdbcTest {
 		assertEquals(1, pedido.getItens().size());
 		assertEquals(Integer.valueOf(2), pedido.getItens().get("SKU1"));
 		assertEquals(new BigDecimal("10.00"), pedido.getValoresPorSku().get("SKU1"));
+	}
+	
+	@Test
+	public void legado_buscaDeCompradorInexistente() {
+		
+		repositorio.salvar(novoPedido("p1-ana","ana","Mercado Central"));
+		assertTrue(repositorio.buscarPorComprador("Tiago").isEmpty());
+	}
+	
+	@Test
+	public void legado_protocoloNulo() {
+		
+		Pedido pedido = novoPedido("p1b-ana","ana","Mercado Central");
+		pedido.setProtocolo(null);
+		repositorio.salvar(pedido);
+		List<Pedido> encontrados = repositorio.buscarPorComprador("ana");
+		assertEquals(1,encontrados.size());
+		assertEquals("null", encontrados.get(0).getProtocolo());
 	}
 	
 }
