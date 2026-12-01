@@ -60,6 +60,36 @@ public class CaracterizacaoRateioTest {
         assertValor("0.66", resultado.getTotalLote());
     }
 
+    @Test
+    public void fecharRodada_devolveValoresMonetariosComUmaCasaDecimalNoLegado() {
+        SistemaCompras sistema = criarSistema("2.50", "1.00");
+        sistema.receberLista("ana", Map.of(SKU, 2));
+
+        ResultadoRodada resultado = sistema.fecharRodada();
+        Pedido pedido = resultado.getPedidos().get(0);
+
+        // Legado (RN-09): equals compara tanto o valor quanto a escala do BigDecimal.
+        assertEquals(new BigDecimal("5.0"), pedido.getValoresPorSku().get(SKU));
+        assertEquals(new BigDecimal("5.0"), pedido.getSubtotal());
+        assertEquals(new BigDecimal("1.0"), pedido.getFrete());
+        assertEquals(new BigDecimal("6.0"), pedido.getTotal());
+        assertEquals(new BigDecimal("6.0"), resultado.getTotalLote());
+    }
+
+    @Test
+    public void fecharRodada_devolvePedidosNaOrdemDeChegadaComIdComposto() {
+        SistemaCompras sistema = criarSistema("1.00", "0.00");
+        sistema.receberLista("zoe", Map.of(SKU, 1));
+        sistema.receberLista("ana", Map.of(SKU, 1));
+
+        List<Pedido> pedidos = sistema.fecharRodada().getPedidos();
+
+        // Legado (RN-09): mantém a ordem de chegada; a composição dos IDs já está correta.
+        assertEquals(List.of("zoe", "ana"), pedidos.stream().map(Pedido::getCompradorId).toList());
+        assertEquals(List.of(PROTOCOLO + "-zoe", PROTOCOLO + "-ana"),
+                pedidos.stream().map(Pedido::getId).toList());
+    }
+
     private SistemaCompras criarSistema(String preco, String frete) {
         Mercado mercado = new MercadoFalso("Mercado Teste",
                 Map.of(SKU, new BigDecimal(preco)), frete, PROTOCOLO);
