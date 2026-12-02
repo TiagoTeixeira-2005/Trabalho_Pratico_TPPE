@@ -70,13 +70,8 @@ public class SistemaCompras {
                 melhorPrecos = precos;
             }
         }
-        // compra
-        String protocolo = null;
-        try {
-            protocolo = vencedor.comprar(lote, melhorPrecos);
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
+
+        String protocolo = new ProcessadorCompra().comprar(vencedor, lote, melhorPrecos);
         ResultadoRodada r = new ResultadoRodada();
         r.mercadoVencedor = vencedor.nome();
         r.protocolo = protocolo;
