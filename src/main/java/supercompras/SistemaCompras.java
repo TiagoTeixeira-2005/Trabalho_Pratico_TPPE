@@ -51,7 +51,7 @@ public class SistemaCompras {
             freteLote = vencedor.frete(lote);
         } catch (Exception e) {
         }
-      
+
         fracionar(resultado, vencedor, melhorPrecos, freteLote);
         listas.clear();
         return resultado;
