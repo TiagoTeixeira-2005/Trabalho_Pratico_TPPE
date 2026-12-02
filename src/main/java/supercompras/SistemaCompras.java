@@ -19,10 +19,12 @@ public class SistemaCompras {
 
     public void receberLista(String compradorId, Map<String, Integer> itens) {
         System.out.println("Recebendo lista de " + compradorId + " com itens " + itens);
-        if (itens == null) {
+        ValidadorEntrada.validarComprador(compradorId);
+        Map<String, Integer> itensValidados = ValidadorEntrada.validarItens(itens);
+        if (itensValidados == null) {
             return;
         }
-        listas.put(compradorId, itens);
+        listas.put(compradorId, itensValidados);
     }
 
     // fecha a rodada: cota, compra e divide
