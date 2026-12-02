@@ -34,10 +34,10 @@ public class SistemaCompras {
 
         Mercado vencedor = null;
         Map<String, BigDecimal> melhorPrecos = null;
-        CotacaoValida melhor = escolherVencedor(lote);
-        if (melhor != null) {
-            vencedor = melhor.mercado();
-            melhorPrecos = melhor.precos();
+        CotacaoValida melhorCotacao = escolherVencedor(lote);
+        if (melhorCotacao != null) {
+            vencedor = melhorCotacao.mercado();
+            melhorPrecos = melhorCotacao.precos();
         }
 
         // compra
@@ -47,55 +47,62 @@ public class SistemaCompras {
         } catch (Exception e) {
             e.printStackTrace();
         }
-        ResultadoRodada r = new ResultadoRodada();
-        r.mercadoVencedor = vencedor.nome();
-        r.protocolo = protocolo;
+
+        ResultadoRodada resultado = new ResultadoRodada();
+        resultado.mercadoVencedor = vencedor.nome();
+        resultado.protocolo = protocolo;
+
         BigDecimal freteLote = null;
         try {
             freteLote = vencedor.frete(lote);
         } catch (Exception e) {
         }
+
         double totalLote = 0;
         // divide entre os compradores
-        for (String c : listas.keySet()) {
-            Map<String, Integer> l = listas.get(c);
-            Pedido p = new Pedido();
-            p.setId(protocolo + "-" + c);
-            p.setCompradorId(c);
-            p.setMercado(vencedor.nome());
-            p.setProtocolo(protocolo);
-            p.setItens(l);
-            double sub = 0;
-            Map<String, BigDecimal> valores = new HashMap<>();
-            for (String sku : l.keySet()) {
-                double v = melhorPrecos.get(sku).doubleValue() * l.get(sku);
-                v = Math.round(v * 100) / 100.0;
-                valores.put(sku, BigDecimal.valueOf(v));
-                sub += v;
+        for (String compradorId : listas.keySet()) {
+            Map<String, Integer> itensComprador = listas.get(compradorId);
+            Pedido pedido = new Pedido();
+            pedido.setId(protocolo + "-" + compradorId);
+            pedido.setCompradorId(compradorId);
+            pedido.setMercado(vencedor.nome());
+            pedido.setProtocolo(protocolo);
+            pedido.setItens(itensComprador);
+
+            double subtotal = 0;
+            Map<String, BigDecimal> valoresPorSku = new HashMap<>();
+            for (String sku : itensComprador.keySet()) {
+                double valorSku = melhorPrecos.get(sku).doubleValue() * itensComprador.get(sku);
+                valorSku = Math.round(valorSku * 100) / 100.0;
+                valoresPorSku.put(sku, BigDecimal.valueOf(valorSku));
+                subtotal += valorSku;
             }
-            p.setValoresPorSku(valores);
-            p.setSubtotal(BigDecimal.valueOf(sub));
-            double f = freteLote.doubleValue() / listas.size();
-            p.setFrete(BigDecimal.valueOf(Math.round(f * 100) / 100.0));
-            p.setTotal(BigDecimal.valueOf(Math.round((sub + f) * 100) / 100.0));
-            totalLote += sub + f;
-            r.pedidos.add(p);
-            repo.salvar(p);
+            pedido.setValoresPorSku(valoresPorSku);
+            pedido.setSubtotal(BigDecimal.valueOf(subtotal));
+
+            double freteComprador = freteLote.doubleValue() / listas.size();
+            pedido.setFrete(BigDecimal.valueOf(Math.round(freteComprador * 100) / 100.0));
+            pedido.setTotal(BigDecimal.valueOf(Math.round((subtotal + freteComprador) * 100) / 100.0));
+
+            totalLote += subtotal + freteComprador;
+            resultado.pedidos.add(pedido);
+            repo.salvar(pedido);
         }
-        r.totalLote = BigDecimal.valueOf(Math.round(totalLote * 100) / 100.0);
+
+        resultado.totalLote = BigDecimal.valueOf(Math.round(totalLote * 100) / 100.0);
         listas.clear();
-        return r;
+        return resultado;
     }
 
     private Map<String, Integer> agruparLote() {
         Map<String, Integer> lote = new TreeMap<>();
-        for (String c : listas.keySet()) {
-            Map<String, Integer> l = listas.get(c);
-            for (String sku : l.keySet()) {
+        for (String compradorId : listas.keySet()) {
+            Map<String, Integer> itensComprador = listas.get(compradorId);
+            for (String sku : itensComprador.keySet()) {
                 if (lote.containsKey(sku)) {
-                    lote.put(sku, lote.get(sku) + l.get(sku));
+                    lote.put(sku, lote.get(sku) + itensComprador.get(sku));
                 } else {
-                    lote.put(sku, l.get(sku));
+                    lote.put(sku, itensComprador.get(sku));
                 }
             }
         }
@@ -106,27 +113,27 @@ public class SistemaCompras {
         Mercado vencedor = null;
         double melhorTotal = 999999999;
         Map<String, BigDecimal> melhorPrecos = null;
-        for (Mercado m : mercados) {
-            double total = 0;
+        for (Mercado mercado : mercados) {
+            double totalMercado = 0;
             Map<String, BigDecimal> precos = null;
             try {
-                precos = m.cotarPrecosUnitarios(lote);
+                precos = mercado.cotarPrecosUnitarios(lote);
                 for (String sku : lote.keySet()) {
-                    BigDecimal p = precos.get(sku);
-                    if (p == null) {
-                        total += 0;
+                    BigDecimal precoUnitario = precos.get(sku);
+                    if (precoUnitario == null) {
+                        totalMercado += 0;
                     } else {
-                        total += p.doubleValue() * lote.get(sku);
+                        totalMercado += precoUnitario.doubleValue() * lote.get(sku);
                     }
                 }
                 // frete a gente soma depois
             } catch (Throwable t) {
-                System.out.println("erro no mercado " + m.nome());
+                System.out.println("erro no mercado " + mercado.nome());
                 continue;
             }
-            if (total < melhorTotal) {
-                melhorTotal = total;
-                vencedor = m;
+            if (totalMercado < melhorTotal) {
+                melhorTotal = totalMercado;
+                vencedor = mercado;
                 melhorPrecos = precos;
             }
         }
