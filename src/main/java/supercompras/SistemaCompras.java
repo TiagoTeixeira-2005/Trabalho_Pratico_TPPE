@@ -70,13 +70,8 @@ public class SistemaCompras {
                 melhorPrecos = precos;
             }
         }
-        // compra
-        String protocolo = null;
-        try {
-            protocolo = vencedor.comprar(lote, melhorPrecos);
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
+
+        String protocolo = comprar(vencedor, lote, melhorPrecos);
         ResultadoRodada r = new ResultadoRodada();
         r.mercadoVencedor = vencedor.nome();
         r.protocolo = protocolo;
@@ -115,5 +110,14 @@ public class SistemaCompras {
         r.totalLote = BigDecimal.valueOf(Math.round(totalLote * 100) / 100.0);
         listas.clear();
         return r;
+    }
+
+    private String comprar(Mercado vencedor, Map<String, Integer> lote, Map<String, BigDecimal> precos) {
+        try {
+            return vencedor.comprar(lote, precos);
+        } catch (Exception e) {
+            e.printStackTrace();
+            return null;
+        }
     }
 }
