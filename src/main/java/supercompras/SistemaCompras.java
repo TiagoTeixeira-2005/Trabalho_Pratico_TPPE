@@ -8,9 +8,9 @@ import java.util.*;
  * (código legado: funciona "na maioria dos casos")
  */
 public class SistemaCompras {
-    public List<Mercado> mercados;
-    public PedidoRepositorio repo;
-    public Map<String, Map<String, Integer>> listas = new LinkedHashMap<>();
+    private final List<Mercado> mercados;
+    private final PedidoRepositorio repo;
+    private final Map<String, Map<String, Integer>> listas = new LinkedHashMap<>();
     static int contador = 0;
 
     public SistemaCompras(List<Mercado> mercados, PedidoRepositorio repo) {
