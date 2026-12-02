@@ -80,8 +80,15 @@ public class SistemaCompras {
             freteLote = vencedor.frete(lote);
         } catch (Exception e) {
         }
+        fracionar(r, vencedor, melhorPrecos, freteLote);
+        listas.clear();
+        return r;
+    }
+
+    private void fracionar(ResultadoRodada resultado, Mercado vencedor,
+                           Map<String, BigDecimal> melhorPrecos, BigDecimal freteLote) {
+        String protocolo = resultado.getProtocolo();
         double totalLote = 0;
-        // divide entre os compradores
         for (String c : listas.keySet()) {
             Map<String, Integer> l = listas.get(c);
             Pedido p = new Pedido();
@@ -104,11 +111,9 @@ public class SistemaCompras {
             p.setFrete(BigDecimal.valueOf(Math.round(f * 100) / 100.0));
             p.setTotal(BigDecimal.valueOf(Math.round((sub + f) * 100) / 100.0));
             totalLote += sub + f;
-            r.pedidos.add(p);
+            resultado.pedidos.add(p);
             repo.salvar(p);
         }
-        r.totalLote = BigDecimal.valueOf(Math.round(totalLote * 100) / 100.0);
-        listas.clear();
-        return r;
+        resultado.totalLote = BigDecimal.valueOf(Math.round(totalLote * 100) / 100.0);
     }
 }
