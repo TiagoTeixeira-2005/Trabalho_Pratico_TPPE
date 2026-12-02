@@ -140,12 +140,6 @@ public class SistemaCompras {
         if (vencedor == null) {
             return null;
         }
-        return new CotacaoValida(
-                vencedor,
-                vencedor.nome(),
-                melhorPrecos,
-                BigDecimal.ZERO,
-                BigDecimal.valueOf(melhorTotal)
-        );
+        return new CotacaoValida(vencedor, null, melhorPrecos, null, BigDecimal.valueOf(melhorTotal));
     }
 }
