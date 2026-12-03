@@ -8,9 +8,9 @@ import java.util.*;
  * (código legado: funciona "na maioria dos casos")
  */
 public class SistemaCompras {
-    public List<Mercado> mercados;
-    public PedidoRepositorio repo;
-    public Map<String, Map<String, Integer>> listas = new LinkedHashMap<>();
+    private final List<Mercado> mercados;
+    private final PedidoRepositorio repo;
+    private final Map<String, Map<String, Integer>> listas = new LinkedHashMap<>();
     static int contador = 0;
     private final AvaliadorCotacao avaliador = new AvaliadorCotacao();
 
@@ -53,8 +53,15 @@ public class SistemaCompras {
         } catch (Exception e) {
         }
 
+        fracionar(resultado, vencedor, melhorPrecos, freteLote);
+        listas.clear();
+        return resultado;
+    }
+
+    private void fracionar(ResultadoRodada resultado, Mercado vencedor,
+                           Map<String, BigDecimal> melhorPrecos, BigDecimal freteLote) {
+        String protocolo = resultado.getProtocolo();
         double totalLote = 0;
-        // divide entre os compradores
         for (String compradorId : listas.keySet()) {
             Map<String, Integer> itensComprador = listas.get(compradorId);
             Pedido pedido = new Pedido();
@@ -85,7 +92,5 @@ public class SistemaCompras {
         }
 
         resultado.totalLote = BigDecimal.valueOf(Math.round(totalLote * 100) / 100.0);
-        listas.clear();
-        return resultado;
     }
 }
