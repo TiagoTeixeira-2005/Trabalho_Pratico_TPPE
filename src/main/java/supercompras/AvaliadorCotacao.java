@@ -1,44 +1,36 @@
 package supercompras;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 
 final class AvaliadorCotacao {
 
-    private static final double TOTAL_SEM_COTACAO = 999999999;
-
     List<CotacaoValida> avaliar(List<Mercado> mercados, Lote lote) {
-        Mercado vencedor = null;
-        double melhorTotal = TOTAL_SEM_COTACAO;
-        Map<String, BigDecimal> melhorPrecos = null;
+        List<CotacaoValida> cotacoes = new ArrayList<>();
         for (Mercado mercado : mercados) {
-            double totalMercado = 0;
-            Map<String, BigDecimal> precos = null;
             try {
-                precos = mercado.cotarPrecosUnitarios(lote.itens());
-                for (String sku : lote.itens().keySet()) {
-                    BigDecimal precoUnitario = precos.get(sku);
-                    if (precoUnitario == null) {
-                        totalMercado += 0;
-                    } else {
-                        totalMercado += precoUnitario.doubleValue() * lote.itens().get(sku);
+                Map<String, BigDecimal> precos = mercado.cotarPrecosUnitarios(lote.itens());
+                BigDecimal subtotal = BigDecimal.ZERO;
+                for (Map.Entry<String, Integer> item : lote.itens().entrySet()) {
+                    BigDecimal precoUnitario = precos.get(item.getKey());
+                    if (precoUnitario != null) {
+                        BigDecimal totalLinha = Dinheiro.arredondar(
+                                precoUnitario.multiply(BigDecimal.valueOf(item.getValue())));
+                        subtotal = subtotal.add(totalLinha);
                     }
                 }
-                // frete a gente soma depois
+                BigDecimal frete = mercado.frete(lote.itens());
+                BigDecimal total = subtotal.add(frete);
+                cotacoes.add(new CotacaoValida(mercado, mercado.nome(), precos, frete, total));
             } catch (Throwable t) {
                 System.out.println("erro no mercado " + mercado.nome());
-                continue;
-            }
-            if (totalMercado < melhorTotal) {
-                melhorTotal = totalMercado;
-                vencedor = mercado;
-                melhorPrecos = precos;
             }
         }
-        if (vencedor == null) {
-            return List.of();
-        }
-        return List.of(new CotacaoValida(vencedor, null, melhorPrecos, null, BigDecimal.valueOf(melhorTotal)));
+        cotacoes.sort(Comparator.comparing(CotacaoValida::total)
+                .thenComparing(CotacaoValida::nome));
+        return cotacoes;
     }
 }
