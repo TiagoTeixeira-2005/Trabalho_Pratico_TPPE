@@ -6,9 +6,11 @@ import java.util.Map;
 
 final class AvaliadorCotacao {
 
+    private static final double TOTAL_SEM_COTACAO = 999999999;
+
     List<CotacaoValida> avaliar(List<Mercado> mercados, Lote lote) {
         Mercado vencedor = null;
-        double melhorTotal = 999999999;
+        double melhorTotal = TOTAL_SEM_COTACAO;
         Map<String, BigDecimal> melhorPrecos = null;
         for (Mercado mercado : mercados) {
             double totalMercado = 0;
