@@ -1,6 +1,7 @@
 package supercompras;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 
 final class Dinheiro {
 
@@ -13,5 +14,9 @@ final class Dinheiro {
 
     static BigDecimal deCentavos(long centavos) {
         return BigDecimal.valueOf(centavos, 2);
+    }
+
+    static BigDecimal arredondar(BigDecimal valor) {
+        return valor.setScale(2, RoundingMode.HALF_EVEN);
     }
 }
