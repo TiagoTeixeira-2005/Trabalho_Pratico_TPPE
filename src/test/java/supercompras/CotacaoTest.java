@@ -74,4 +74,46 @@ public class CotacaoTest {
 
         assertEquals("FreteGratis", resultado.getMercadoVencedor());
     }
+
+    private SistemaCompras sistemaCom(Mercado... mercados) {
+        SistemaCompras sistema = new SistemaCompras(List.of(mercados), new RepositorioNulo());
+        sistema.receberLista("ana", Map.of("ARROZ", 2, "FEIJAO", 1));
+        return sistema;
+    }
+
+    private MercadoFalso mercadoComPrecosIguais(String nome) {
+        return new MercadoFalso(nome,
+                Map.of("ARROZ", new BigDecimal("5.00"), "FEIJAO", new BigDecimal("8.00")), "0.00", "P-" + nome);
+    }
+
+    @Test
+    public void empateVenceMenorNome() {
+        ResultadoRodada resultado = sistemaCom(mercadoComPrecosIguais("Zebra"), mercadoComPrecosIguais("Abc"))
+                .fecharRodada();
+
+        assertEquals("Abc", resultado.getMercadoVencedor());
+    }
+
+    @Test
+    public void desempateIndependeDaOrdemDosMercados() {
+        MercadoFalso zebra = mercadoComPrecosIguais("Zebra");
+        MercadoFalso abc = mercadoComPrecosIguais("Abc");
+        Lote lote = loteDe(Map.of("ARROZ", 2, "FEIJAO", 1));
+
+        assertEquals(abc, avaliador.avaliar(List.of(zebra, abc), lote).get(0).mercado());
+        assertEquals(abc, avaliador.avaliar(List.of(abc, zebra), lote).get(0).mercado());
+    }
+
+    @Test
+    public void empateContaOFrete() {
+        MercadoFalso zebra = new MercadoFalso("Zebra",
+                Map.of("ARROZ", new BigDecimal("5.00"), "FEIJAO", new BigDecimal("8.00")), "2.00", "P1");
+        MercadoFalso abc = new MercadoFalso("Abc",
+                Map.of("ARROZ", new BigDecimal("6.00"), "FEIJAO", new BigDecimal("8.00")), "0.00", "P2");
+
+        List<CotacaoValida> cotacoes = avaliador.avaliar(List.of(zebra, abc), loteDe(Map.of("ARROZ", 2, "FEIJAO", 1)));
+
+        assertEquals(abc, cotacoes.get(0).mercado());
+        assertEquals(zebra, cotacoes.get(1).mercado());
+    }
 }
