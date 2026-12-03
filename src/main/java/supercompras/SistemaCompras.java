@@ -84,16 +84,20 @@ public class SistemaCompras {
             pedido.setSubtotal(BigDecimal.valueOf(subtotal).setScale(2, RoundingMode.HALF_EVEN));
 
             double freteComprador = freteLote.doubleValue() / listas.size();
-            pedido.setFrete(Dinheiro.deCentavos(Math.round(freteComprador * 100)));
-            pedido.setTotal(Dinheiro.deCentavos(Math.round((subtotal + freteComprador) * 100)));
+            pedido.setFrete(arredondarParaDuasCasas(freteComprador));
+            pedido.setTotal(arredondarParaDuasCasas(subtotal + freteComprador));
 
             totalLote += subtotal + freteComprador;
             resultado.pedidos.add(pedido);
             repo.salvar(pedido);
         }
 
-        resultado.totalLote = Dinheiro.deCentavos(Math.round(totalLote * 100));
+        resultado.totalLote = arredondarParaDuasCasas(totalLote);
         resultado.pedidos.sort(Comparator.comparing(Pedido::getCompradorId,
                 Comparator.nullsLast(Comparator.naturalOrder())));
+    }
+
+    private static BigDecimal arredondarParaDuasCasas(double valor) {
+        return Dinheiro.deCentavos(Math.round(valor * 100));
     }
 }
