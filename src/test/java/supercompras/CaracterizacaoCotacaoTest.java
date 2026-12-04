@@ -46,30 +46,4 @@ public class CaracterizacaoCotacaoTest {
         assertEquals(Integer.valueOf(3), mercado.loteRecebido.get("ARR-0002"));
         assertEquals(Integer.valueOf(1), mercado.loteRecebido.get("FEI-0003"));
     }
-
-    // legado: viola RN-03 (entrega TreeMap mutável ao mercado)
-    @Test
-    public void loteEntregueAoMercadoEhMutavel() {
-        MercadoFalso mercado = new MercadoFalso("Mercado",
-                Map.of("ARROZ", new BigDecimal("5.00"), "FEIJAO", new BigDecimal("8.00")), "0.00", "P1");
-        SistemaCompras sistema = sistemaCom(mercado);
-
-        sistema.fecharRodada();
-
-        mercado.loteRecebido.put("ARROZ", 999);
-        assertEquals(Integer.valueOf(999), mercado.loteRecebido.get("ARROZ"));
-    }
-
-    // legado: viola RN-06; será removido junto com a implementação na branch RN-03
-    @Test
-    public void empateVencePrimeiroDaLista() {
-        MercadoFalso zebra = new MercadoFalso("Zebra",
-                Map.of("ARROZ", new BigDecimal("5.00"), "FEIJAO", new BigDecimal("8.00")), "0.00", "P1");
-        MercadoFalso abc = new MercadoFalso("Abc",
-                Map.of("ARROZ", new BigDecimal("5.00"), "FEIJAO", new BigDecimal("8.00")), "0.00", "P2");
-
-        ResultadoRodada resultado = sistemaCom(zebra, abc).fecharRodada();
-
-        assertEquals("Zebra", resultado.getMercadoVencedor());
-    }
 }

@@ -26,11 +26,15 @@ final class AvaliadorCotacao {
                 BigDecimal total = subtotal.add(frete);
                 cotacoes.add(new CotacaoValida(mercado, mercado.nome(), precos, frete, total));
             } catch (Throwable t) {
-                System.out.println("erro no mercado " + mercado.nome());
+                registrarFalhaNaCotacao(mercado);
             }
         }
         cotacoes.sort(Comparator.comparing(CotacaoValida::total)
                 .thenComparing(CotacaoValida::nome));
         return cotacoes;
+    }
+
+    private void registrarFalhaNaCotacao(Mercado mercado) {
+        System.out.println("erro no mercado " + mercado.nome());
     }
 }
