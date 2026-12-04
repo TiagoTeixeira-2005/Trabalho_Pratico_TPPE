@@ -54,25 +54,7 @@ public class SistemaCompras {
 
         fracionar(resultado, vencedor, melhorPrecos, freteLote);
         listas.clear();
-
-        PersistenciaException falhaPersistencia = null;
-        for (Pedido pedido : resultado.pedidos) {
-            try {
-                repo.salvar(pedido);
-            } catch (RuntimeException falha) {
-                if (falhaPersistencia == null) {
-                    falhaPersistencia = new PersistenciaException(
-                            "Falha ao salvar pedidos da compra " + resultado.getProtocolo()
-                                    + " no mercado " + resultado.getMercadoVencedor(), falha);
-                } else {
-                    falhaPersistencia.addSuppressed(falha);
-                }
-            }
-        }
-        if (falhaPersistencia != null) {
-            throw falhaPersistencia;
-        }
-
+        salvarPedidos(resultado);
         resultado.pedidos.sort(Comparator.comparing(Pedido::getCompradorId,
                 Comparator.nullsLast(Comparator.naturalOrder())));
         return resultado;
@@ -119,5 +101,25 @@ public class SistemaCompras {
         }
 
         resultado.totalLote = totalLote;
+    }
+
+    private void salvarPedidos(ResultadoRodada resultado) {
+        PersistenciaException falhaPersistencia = null;
+        for (Pedido pedido : resultado.pedidos) {
+            try {
+                repo.salvar(pedido);
+            } catch (RuntimeException falha) {
+                if (falhaPersistencia == null) {
+                    falhaPersistencia = new PersistenciaException(
+                            "Falha ao salvar pedidos da compra " + resultado.getProtocolo()
+                                    + " no mercado " + resultado.getMercadoVencedor(), falha);
+                } else {
+                    falhaPersistencia.addSuppressed(falha);
+                }
+            }
+        }
+        if (falhaPersistencia != null) {
+            throw falhaPersistencia;
+        }
     }
 }
