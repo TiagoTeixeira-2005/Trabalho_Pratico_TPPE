@@ -95,16 +95,4 @@ public class CaracterizacaoCotacaoTest {
         assertEquals(0, completo.chamadasComprar);
     }
 
-    // legado: viola RN-06
-    @Test
-    public void empateVencePrimeiroDaLista() {
-        MercadoFalso zebra = new MercadoFalso("Zebra",
-                Map.of("ARROZ", new BigDecimal("5.00"), "FEIJAO", new BigDecimal("8.00")), "0.00", "P1");
-        MercadoFalso abc = new MercadoFalso("Abc",
-                Map.of("ARROZ", new BigDecimal("5.00"), "FEIJAO", new BigDecimal("8.00")), "0.00", "P2");
-
-        ResultadoRodada resultado = sistemaCom(zebra, abc).fecharRodada();
-
-        assertEquals("Zebra", resultado.getMercadoVencedor());
-    }
 }
