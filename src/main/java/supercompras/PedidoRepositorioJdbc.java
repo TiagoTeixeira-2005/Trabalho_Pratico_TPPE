@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.Map;
 
 public class PedidoRepositorioJdbc implements PedidoRepositorio {
-    Connection c;
+    private final Connection c;
 
     public PedidoRepositorioJdbc(Connection c) {
         this.c = c;
@@ -45,14 +45,7 @@ public class PedidoRepositorioJdbc implements PedidoRepositorio {
             Statement s = c.createStatement();
             ResultSet rs = s.executeQuery("SELECT * FROM pedido WHERE comprador_id = '" + compradorId + "'");
             while (rs.next()) {
-                Pedido p = new Pedido();
-                p.setId(rs.getString("id"));
-                p.setCompradorId(rs.getString("comprador_id"));
-                p.setMercado(rs.getString("mercado"));
-                p.setProtocolo(rs.getString("protocolo"));
-                p.setSubtotal(rs.getBigDecimal("subtotal"));
-                p.setFrete(rs.getBigDecimal("frete"));
-                p.setTotal(rs.getBigDecimal("total"));
+                Pedido p = mapearPedido(rs);
                 Statement s2 = c.createStatement();
                 ResultSet ri = s2.executeQuery("SELECT * FROM pedido_item WHERE pedido_id = '" + p.getId() + "'");
                 while (ri.next()) {
@@ -66,4 +59,16 @@ public class PedidoRepositorioJdbc implements PedidoRepositorio {
         }
         return r;
     }
+
+	private Pedido mapearPedido(ResultSet rs) throws SQLException {
+		Pedido p = new Pedido();
+		p.setId(rs.getString("id"));
+		p.setCompradorId(rs.getString("comprador_id"));
+		p.setMercado(rs.getString("mercado"));
+		p.setProtocolo(rs.getString("protocolo"));
+		p.setSubtotal(rs.getBigDecimal("subtotal"));
+		p.setFrete(rs.getBigDecimal("frete"));
+		p.setTotal(rs.getBigDecimal("total"));
+		return p;
+	}
 }
