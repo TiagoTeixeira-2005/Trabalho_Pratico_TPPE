@@ -19,7 +19,8 @@ public class SistemaCompras {
     }
 
     public void receberLista(String compradorId, Map<String, Integer> itens) {
-        System.out.println("Recebendo lista de " + compradorId + " com itens " + itens);
+        System.out.println("Recebendo lista de " + LogSeguro.sanitizar(compradorId)
+                + " com itens " + LogSeguro.sanitizar(String.valueOf(itens)));
         ValidadorEntrada.validarComprador(compradorId);
         Map<String, Integer> itensValidados = ValidadorEntrada.validarItens(itens);
         if (itensValidados == null) {
