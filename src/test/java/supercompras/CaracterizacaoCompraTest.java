@@ -1,7 +1,7 @@
 package supercompras;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.assertThrows;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -64,6 +64,6 @@ public class CaracterizacaoCompraTest {
 
         assertEquals(1, repo.salvos.size());
         assertEquals("PROTO-1-ana", repo.salvos.get(0).getId());
-        assertTrue(sistema.fecharRodada().getPedidos().isEmpty());
+        assertThrows(IllegalStateException.class, sistema::fecharRodada);
     }
 }
