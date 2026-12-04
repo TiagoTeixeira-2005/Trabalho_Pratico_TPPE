@@ -68,19 +68,6 @@ public class CaracterizacaoCotacaoTest {
         assertEquals("Valido", resultado.getMercadoVencedor());
     }
 
-    // legado: viola RN-03 (entrega TreeMap mutável ao mercado)
-    @Test
-    public void loteEntregueAoMercadoEhMutavel() {
-        MercadoFalso mercado = new MercadoFalso("Mercado",
-                Map.of("ARROZ", new BigDecimal("5.00"), "FEIJAO", new BigDecimal("8.00")), "0.00", "P1");
-        SistemaCompras sistema = sistemaCom(mercado);
-
-        sistema.fecharRodada();
-
-        mercado.loteRecebido.put("ARROZ", 999);
-        assertEquals(Integer.valueOf(999), mercado.loteRecebido.get("ARROZ"));
-    }
-
     // legado: viola RN-04
     @Test
     public void skuAusenteCustaZeroEVence() {
