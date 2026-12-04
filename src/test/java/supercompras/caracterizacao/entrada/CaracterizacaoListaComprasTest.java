@@ -15,6 +15,7 @@ import supercompras.Mercado;
 import supercompras.Pedido;
 import supercompras.PedidoRepositorio;
 import supercompras.SistemaCompras;
+import supercompras.SemCotacaoValidaException;
 
 /**
  * CARACTERIZAÇÃO (dupla A, Vilmar): registra o que o legado faz HOJE com o CONTEÚDO da lista de compras.
@@ -182,7 +183,7 @@ public class CaracterizacaoListaComprasTest {
 
         sistema.receberLista(COMPRADOR, itens);
 
-        assertThrows(NullPointerException.class, sistema::fecharRodada);
+        assertThrows(SemCotacaoValidaException.class, sistema::fecharRodada);
     }
 
     // legado: viola RN-02 (falha longe da origem). receberLista aceita o SKU nulo sem reclamar;
