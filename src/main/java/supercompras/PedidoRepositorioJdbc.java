@@ -46,12 +46,7 @@ public class PedidoRepositorioJdbc implements PedidoRepositorio {
             ResultSet rs = s.executeQuery("SELECT * FROM pedido WHERE comprador_id = '" + compradorId + "'");
             while (rs.next()) {
                 Pedido p = mapearPedido(rs);
-                Statement s2 = c.createStatement();
-                ResultSet ri = s2.executeQuery("SELECT * FROM pedido_item WHERE pedido_id = '" + p.getId() + "'");
-                while (ri.next()) {
-                    p.getItens().put(ri.getString("sku"), ri.getInt("quantidade"));
-                    p.getValoresPorSku().put(ri.getString("sku"), ri.getBigDecimal("valor"));
-                }
+                carregarItens(p);
                 r.add(p);
             }
         } catch (SQLException e) {
@@ -59,6 +54,15 @@ public class PedidoRepositorioJdbc implements PedidoRepositorio {
         }
         return r;
     }
+
+	private void carregarItens(Pedido p) throws SQLException {
+		Statement s2 = c.createStatement();
+		ResultSet ri = s2.executeQuery("SELECT * FROM pedido_item WHERE pedido_id = '" + p.getId() + "'");
+		while (ri.next()) {
+		    p.getItens().put(ri.getString("sku"), ri.getInt("quantidade"));
+		    p.getValoresPorSku().put(ri.getString("sku"), ri.getBigDecimal("valor"));
+		}
+	}
 
 	private Pedido mapearPedido(ResultSet rs) throws SQLException {
 		Pedido p = new Pedido();
