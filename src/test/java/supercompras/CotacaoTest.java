@@ -1,6 +1,7 @@
 package supercompras;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertThrows;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -73,5 +74,15 @@ public class CotacaoTest {
         ResultadoRodada resultado = sistema.fecharRodada();
 
         assertEquals("FreteGratis", resultado.getMercadoVencedor());
+    }
+
+    @Test
+    public void loteEntregueAoMercadoEhImutavel() {
+        MercadoFalso mercado = new MercadoFalso("Mercado",
+                Map.of("ARROZ", new BigDecimal("5.00")), "0.00", "P1");
+
+        avaliador.avaliar(List.of(mercado), loteDe(Map.of("ARROZ", 1)));
+
+        assertThrows(UnsupportedOperationException.class, () -> mercado.loteRecebido.put("ARROZ", 999));
     }
 }
