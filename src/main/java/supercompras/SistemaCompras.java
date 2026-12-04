@@ -1,7 +1,6 @@
 package supercompras;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.*;
 
 /**
@@ -77,14 +76,14 @@ public class SistemaCompras {
         quantidadesPorSku.forEach((sku, quantidades) -> {
             BigDecimal quantidadeLote = quantidades.values().stream().reduce(BigDecimal.ZERO, BigDecimal::add);
             BigDecimal valorLinha = Dinheiro.arredondar(melhorPrecos.get(sku).multiply(quantidadeLote));
-            repartir(valorLinha, quantidades).forEach((compradorId, valor) ->
+            RepartidorMaiorResto.repartir(valorLinha, quantidades).forEach((compradorId, valor) ->
                     valoresPorComprador.get(compradorId).put(sku, valor));
         });
 
         Map<String, BigDecimal> subtotais = new HashMap<>();
         valoresPorComprador.forEach((compradorId, valores) -> subtotais.put(compradorId,
                 valores.values().stream().reduce(Dinheiro.deCentavos(0), BigDecimal::add)));
-        Map<String, BigDecimal> fretes = repartir(Dinheiro.arredondar(freteLote), subtotais);
+        Map<String, BigDecimal> fretes = RepartidorMaiorResto.repartir(Dinheiro.arredondar(freteLote), subtotais);
 
         String protocolo = resultado.getProtocolo();
         BigDecimal totalLote = Dinheiro.deCentavos(0);
@@ -108,33 +107,5 @@ public class SistemaCompras {
         resultado.totalLote = totalLote;
         resultado.pedidos.sort(Comparator.comparing(Pedido::getCompradorId,
                 Comparator.nullsLast(Comparator.naturalOrder())));
-    }
-
-    private static Map<String, BigDecimal> repartir(BigDecimal valor, Map<String, BigDecimal> pesos) {
-        BigDecimal centavos = valor.movePointRight(2);
-        BigDecimal pesoTotal = pesos.values().stream().reduce(BigDecimal.ZERO, BigDecimal::add);
-        boolean pesosZerados = pesoTotal.signum() == 0;
-        BigDecimal divisor = pesosZerados ? BigDecimal.valueOf(pesos.size()) : pesoTotal;
-        Map<String, BigDecimal> parcelas = new HashMap<>();
-        Map<String, BigDecimal> restos = new HashMap<>();
-        BigDecimal centavosRestantes = centavos;
-        for (Map.Entry<String, BigDecimal> entrada : pesos.entrySet()) {
-            BigDecimal peso = pesosZerados ? BigDecimal.ONE : entrada.getValue();
-            BigDecimal numerador = centavos.multiply(peso);
-            BigDecimal parcelaEmCentavos = numerador.divide(divisor, 0, RoundingMode.FLOOR);
-            parcelas.put(entrada.getKey(), parcelaEmCentavos.movePointLeft(2));
-            restos.put(entrada.getKey(), numerador.subtract(parcelaEmCentavos.multiply(divisor)).abs());
-            centavosRestantes = centavosRestantes.subtract(parcelaEmCentavos);
-        }
-
-        List<String> ordemDosRestos = new ArrayList<>(pesos.keySet());
-        ordemDosRestos.sort(Comparator.<String, BigDecimal>comparing(restos::get).reversed()
-                .thenComparing(Comparator.nullsLast(Comparator.naturalOrder())));
-        int centavosParaDistribuir = centavosRestantes.intValueExact();
-        assert centavosParaDistribuir >= 0 && centavosParaDistribuir < pesos.size();
-        for (int i = 0; i < centavosParaDistribuir; i++) {
-            parcelas.merge(ordemDosRestos.get(i), Dinheiro.deCentavos(1), BigDecimal::add);
-        }
-        return parcelas;
     }
 }
