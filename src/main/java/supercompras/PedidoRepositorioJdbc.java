@@ -28,8 +28,7 @@ public class PedidoRepositorioJdbc implements PedidoRepositorio {
 
     public PedidoRepositorioJdbc(Connection c) {
         this.c = c;
-        try {
-            Statement s = c.createStatement();
+        try (Statement s = c.createStatement()) {
             s.execute(CRIARTABELAPEDIDO);
             s.execute(CRIARTABELAITEM);
         } catch (SQLException e) {
@@ -38,8 +37,7 @@ public class PedidoRepositorioJdbc implements PedidoRepositorio {
     }
 
     public void salvar(Pedido p) {
-        try {
-            Statement s = c.createStatement();
+        try (Statement s = c.createStatement()){
             s.executeUpdate(INSERTPEDIDO + p.getId() + "', '" + p.getCompradorId() + "', '"
                     + p.getMercado() + "', '" + p.getProtocolo() + "', " + p.getSubtotal() + ", " + p.getFrete()
                     + ", " + p.getTotal() + ")");
@@ -54,9 +52,7 @@ public class PedidoRepositorioJdbc implements PedidoRepositorio {
 
     public List<Pedido> buscarPorComprador(String compradorId) {
         List<Pedido> r = new ArrayList<>();
-        try {
-            Statement s = c.createStatement();
-            ResultSet rs = s.executeQuery(SELECTPEDIDO + compradorId + "'");
+        try (Statement s = c.createStatement(); ResultSet rs = s.executeQuery(SELECTPEDIDO + compradorId + "'")) {
             while (rs.next()) {
                 Pedido p = mapearPedido(rs);
                 carregarItens(p);
@@ -69,11 +65,11 @@ public class PedidoRepositorioJdbc implements PedidoRepositorio {
     }
 
 	private void carregarItens(Pedido p) throws SQLException {
-		Statement s2 = c.createStatement();
-		ResultSet ri = s2.executeQuery(SELECTITENS + p.getId() + "'");
-		while (ri.next()) {
-		    p.getItens().put(ri.getString("sku"), ri.getInt("quantidade"));
-		    p.getValoresPorSku().put(ri.getString("sku"), ri.getBigDecimal("valor"));
+		try(Statement s2 = c.createStatement(); ResultSet ri = s2.executeQuery(SELECTITENS + p.getId() + "'")){
+			while (ri.next()) {
+			    p.getItens().put(ri.getString("sku"), ri.getInt("quantidade"));
+			    p.getValoresPorSku().put(ri.getString("sku"), ri.getBigDecimal("valor"));
+			}
 		}
 	}
 
