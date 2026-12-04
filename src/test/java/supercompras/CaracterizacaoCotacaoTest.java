@@ -95,19 +95,6 @@ public class CaracterizacaoCotacaoTest {
         assertEquals(0, completo.chamadasComprar);
     }
 
-    // legado: viola RN-05
-    @Test
-    public void freteIgnoradoNaEscolha() {
-        MercadoFalso freteGratis = new MercadoFalso("FreteGratis",
-                Map.of("ARROZ", new BigDecimal("5.10"), "FEIJAO", new BigDecimal("8.00")), "0.00", "P1");
-        MercadoFalso freteCaro = new MercadoFalso("FreteCaro",
-                Map.of("ARROZ", new BigDecimal("5.00"), "FEIJAO", new BigDecimal("8.00")), "50.00", "P2");
-
-        ResultadoRodada resultado = sistemaCom(freteGratis, freteCaro).fecharRodada();
-
-        assertEquals("FreteCaro", resultado.getMercadoVencedor());
-    }
-
     // legado: viola RN-06
     @Test
     public void empateVencePrimeiroDaLista() {

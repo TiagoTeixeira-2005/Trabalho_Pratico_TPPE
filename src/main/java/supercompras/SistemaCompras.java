@@ -11,6 +11,7 @@ public class SistemaCompras {
     private final List<Mercado> mercados;
     private final PedidoRepositorio repo;
     private final Map<String, Map<String, Integer>> listas = new LinkedHashMap<>();
+    private final AvaliadorCotacao avaliador = new AvaliadorCotacao();
 
     public SistemaCompras(List<Mercado> mercados, PedidoRepositorio repo) {
         this.mercados = mercados;
@@ -29,17 +30,17 @@ public class SistemaCompras {
 
     // fecha a rodada: cota, compra e divide
     public ResultadoRodada fecharRodada() {
-        Map<String, Integer> lote = agruparLote();
+        Lote lote = Lote.de(listas);
 
         Mercado vencedor = null;
         Map<String, BigDecimal> melhorPrecos = null;
-        CotacaoValida melhorCotacao = escolherVencedor(lote);
-        if (melhorCotacao != null) {
-            vencedor = melhorCotacao.mercado();
-            melhorPrecos = melhorCotacao.precos();
+        List<CotacaoValida> cotacoes = avaliador.avaliar(mercados, lote);
+        if (!cotacoes.isEmpty()) {
+            vencedor = cotacoes.get(0).mercado();
+            melhorPrecos = cotacoes.get(0).precos();
         }
 
-        String protocolo = new ProcessadorCompra().comprar(vencedor, lote, melhorPrecos);
+        String protocolo = new ProcessadorCompra().comprar(vencedor, lote.itens(), melhorPrecos);
 
         ResultadoRodada resultado = new ResultadoRodada();
         resultado.mercadoVencedor = vencedor.nome();
@@ -47,7 +48,7 @@ public class SistemaCompras {
 
         BigDecimal freteLote = null;
         try {
-            freteLote = vencedor.frete(lote);
+            freteLote = vencedor.frete(lote.itens());
         } catch (Exception e) {
         }
 
@@ -90,54 +91,5 @@ public class SistemaCompras {
         }
 
         resultado.totalLote = BigDecimal.valueOf(Math.round(totalLote * 100) / 100.0);
-    }
-
-    private Map<String, Integer> agruparLote() {
-        Map<String, Integer> lote = new TreeMap<>();
-        for (String compradorId : listas.keySet()) {
-            Map<String, Integer> itensComprador = listas.get(compradorId);
-            for (String sku : itensComprador.keySet()) {
-                if (lote.containsKey(sku)) {
-                    lote.put(sku, lote.get(sku) + itensComprador.get(sku));
-                } else {
-                    lote.put(sku, itensComprador.get(sku));
-                }
-            }
-        }
-        return lote;
-    }
-
-    private CotacaoValida escolherVencedor(Map<String, Integer> lote) {
-        Mercado vencedor = null;
-        double melhorTotal = 999999999;
-        Map<String, BigDecimal> melhorPrecos = null;
-        for (Mercado mercado : mercados) {
-            double totalMercado = 0;
-            Map<String, BigDecimal> precos = null;
-            try {
-                precos = mercado.cotarPrecosUnitarios(lote);
-                for (String sku : lote.keySet()) {
-                    BigDecimal precoUnitario = precos.get(sku);
-                    if (precoUnitario == null) {
-                        totalMercado += 0;
-                    } else {
-                        totalMercado += precoUnitario.doubleValue() * lote.get(sku);
-                    }
-                }
-                // frete a gente soma depois
-            } catch (Throwable t) {
-                System.out.println("erro no mercado " + mercado.nome());
-                continue;
-            }
-            if (totalMercado < melhorTotal) {
-                melhorTotal = totalMercado;
-                vencedor = mercado;
-                melhorPrecos = precos;
-            }
-        }
-        if (vencedor == null) {
-            return null;
-        }
-        return new CotacaoValida(vencedor, null, melhorPrecos, null, BigDecimal.valueOf(melhorTotal));
     }
 }
