@@ -74,4 +74,32 @@ public class CotacaoTest {
 
         assertEquals("FreteGratis", resultado.getMercadoVencedor());
     }
+
+    @Test(expected = UnsupportedOperationException.class)
+    public void loteEntregueAoMercadoEhImutavel() {
+        Mercado mercadoQueTentaMutacao = new Mercado() {
+            @Override
+            public String nome() {
+                return "MercadoMutante";
+            }
+
+            @Override
+            public Map<String, BigDecimal> cotarPrecosUnitarios(Map<String, Integer> itens) {
+                itens.put("MACARRAO", 1);
+                return Map.of();
+            }
+
+            @Override
+            public BigDecimal frete(Map<String, Integer> itens) {
+                return BigDecimal.ZERO;
+            }
+
+            @Override
+            public ConfirmacaoPedido comprar(String pedidoId, Map<String, Integer> itens) {
+                return null;
+            }
+        };
+
+        avaliador.avaliar(List.of(mercadoQueTentaMutacao), loteDe(Map.of("ARROZ", 1)));
+    }
 }
