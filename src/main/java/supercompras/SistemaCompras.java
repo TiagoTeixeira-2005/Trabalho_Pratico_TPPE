@@ -94,21 +94,25 @@ public class SistemaCompras {
             Map<String, BigDecimal> valores = new HashMap<>();
             for (String sku : l.keySet()) {
                 double v = melhorPrecos.get(sku).doubleValue() * l.get(sku);
-                v = Math.round(v * 100) / 100.0;
+                v = arredondar(v);
                 valores.put(sku, BigDecimal.valueOf(v));
                 sub += v;
             }
             p.setValoresPorSku(valores);
             p.setSubtotal(BigDecimal.valueOf(sub));
             double f = freteLote.doubleValue() / listas.size();
-            p.setFrete(BigDecimal.valueOf(Math.round(f * 100) / 100.0));
-            p.setTotal(BigDecimal.valueOf(Math.round((sub + f) * 100) / 100.0));
+            p.setFrete(BigDecimal.valueOf(arredondar(f)));
+            p.setTotal(BigDecimal.valueOf(arredondar(sub + f)));
             totalLote += sub + f;
             r.pedidos.add(p);
             repo.salvar(p);
         }
-        r.totalLote = BigDecimal.valueOf(Math.round(totalLote * 100) / 100.0);
+        r.totalLote = BigDecimal.valueOf(arredondar(totalLote));
         listas.clear();
         return r;
     }
+
+	private double arredondar(double v) {
+		return Math.round(v * 100) / 100.0;
+	}
 }
