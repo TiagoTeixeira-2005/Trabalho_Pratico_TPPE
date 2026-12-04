@@ -107,6 +107,7 @@ public class SistemaCompras {
             r.pedidos.add(p);
             repo.salvar(p);
         }
+        
         r.totalLote = BigDecimal.valueOf(arredondar(totalLote));
         listas.clear();
         return r;
