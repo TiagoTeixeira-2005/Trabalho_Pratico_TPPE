@@ -13,25 +13,35 @@ final class AvaliadorCotacao {
         for (Mercado mercado : mercados) {
             try {
                 Map<String, BigDecimal> precos = mercado.cotarPrecosUnitarios(lote.itens());
+                BigDecimal frete = mercado.frete(lote.itens());
+                if (!cotacaoValida(precos, lote)) {
+                    registrarFalhaNaCotacao(mercado);
+                    continue;
+                }
                 BigDecimal subtotal = BigDecimal.ZERO;
                 for (Map.Entry<String, Integer> item : lote.itens().entrySet()) {
-                    BigDecimal precoUnitario = precos.get(item.getKey());
-                    if (precoUnitario != null) {
-                        BigDecimal totalLinha = Dinheiro.arredondar(
-                                precoUnitario.multiply(BigDecimal.valueOf(item.getValue())));
-                        subtotal = subtotal.add(totalLinha);
-                    }
+                    BigDecimal totalLinha = Dinheiro.arredondar(
+                            precos.get(item.getKey()).multiply(BigDecimal.valueOf(item.getValue())));
+                    subtotal = subtotal.add(totalLinha);
                 }
-                BigDecimal frete = mercado.frete(lote.itens());
                 BigDecimal total = subtotal.add(frete);
                 cotacoes.add(new CotacaoValida(mercado, mercado.nome(), precos, frete, total));
-            } catch (Throwable t) {
+            } catch (MercadoIndisponivelException | RuntimeException e) {
                 registrarFalhaNaCotacao(mercado);
             }
         }
         cotacoes.sort(Comparator.comparing(CotacaoValida::total)
                 .thenComparing(CotacaoValida::nome));
         return cotacoes;
+    }
+
+    private boolean cotacaoValida(Map<String, BigDecimal> precos, Lote lote) {
+        for (String sku : lote.itens().keySet()) {
+            if (precos.get(sku) == null) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private void registrarFalhaNaCotacao(Mercado mercado) {
