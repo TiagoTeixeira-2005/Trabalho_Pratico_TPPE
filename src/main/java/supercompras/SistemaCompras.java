@@ -1,6 +1,7 @@
 package supercompras;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.*;
 
 /**
@@ -75,22 +76,28 @@ public class SistemaCompras {
             Map<String, BigDecimal> valoresPorSku = new HashMap<>();
             for (String sku : itensComprador.keySet()) {
                 double valorSku = melhorPrecos.get(sku).doubleValue() * itensComprador.get(sku);
-                valorSku = Math.round(valorSku * 100) / 100.0;
-                valoresPorSku.put(sku, BigDecimal.valueOf(valorSku));
-                subtotal += valorSku;
+                long centavosSku = Math.round(valorSku * 100);
+                valoresPorSku.put(sku, Dinheiro.deCentavos(centavosSku));
+                subtotal += centavosSku / 100.0;
             }
             pedido.setValoresPorSku(valoresPorSku);
-            pedido.setSubtotal(BigDecimal.valueOf(subtotal));
+            pedido.setSubtotal(BigDecimal.valueOf(subtotal).setScale(2, RoundingMode.HALF_EVEN));
 
             double freteComprador = freteLote.doubleValue() / listas.size();
-            pedido.setFrete(BigDecimal.valueOf(Math.round(freteComprador * 100) / 100.0));
-            pedido.setTotal(BigDecimal.valueOf(Math.round((subtotal + freteComprador) * 100) / 100.0));
+            pedido.setFrete(arredondarParaDuasCasas(freteComprador));
+            pedido.setTotal(arredondarParaDuasCasas(subtotal + freteComprador));
 
             totalLote += subtotal + freteComprador;
             resultado.pedidos.add(pedido);
             repo.salvar(pedido);
         }
 
-        resultado.totalLote = BigDecimal.valueOf(Math.round(totalLote * 100) / 100.0);
+        resultado.totalLote = arredondarParaDuasCasas(totalLote);
+        resultado.pedidos.sort(Comparator.comparing(Pedido::getCompradorId,
+                Comparator.nullsLast(Comparator.naturalOrder())));
+    }
+
+    private static BigDecimal arredondarParaDuasCasas(double valor) {
+        return Dinheiro.deCentavos(Math.round(valor * 100));
     }
 }
