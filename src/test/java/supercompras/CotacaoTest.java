@@ -131,4 +131,58 @@ public class CotacaoTest {
                 loteDe(Map.of("ARROZ", 2, "FEIJAO", 1))));
     }
 
+    @Test
+    public void nomeEmBrancoFazMercadoFicarForaDaLista() {
+        MercadoFalso semNome = mercadoValido("   ");
+
+        List<CotacaoValida> cotacoes = avaliador.avaliar(List.of(semNome),
+                loteDe(Map.of("ARROZ", 2, "FEIJAO", 1)));
+
+        assertEquals(0, cotacoes.size());
+    }
+
+    @Test
+    public void precoMenorQueUmCentavoFazMercadoFicarForaDaLista() {
+        MercadoFalso precoBaixo = new MercadoFalso("PrecoBaixo",
+                Map.of("ARROZ", new BigDecimal("0.009"), "FEIJAO", new BigDecimal("8.00")), "0.00", "P1");
+
+        List<CotacaoValida> cotacoes = avaliador.avaliar(List.of(precoBaixo),
+                loteDe(Map.of("ARROZ", 2, "FEIJAO", 1)));
+
+        assertEquals(0, cotacoes.size());
+    }
+
+    @Test
+    public void freteNegativoFazMercadoFicarForaDaLista() {
+        MercadoFalso freteNegativo = mercadoValido("FreteNegativo");
+        freteNegativo.aoCalcularFrete(itens -> new BigDecimal("-0.01"));
+
+        List<CotacaoValida> cotacoes = avaliador.avaliar(List.of(freteNegativo),
+                loteDe(Map.of("ARROZ", 2, "FEIJAO", 1)));
+
+        assertEquals(0, cotacoes.size());
+    }
+
+    @Test
+    public void alterarMapaDePrecosDepoisDeDevolverNaoMudaTotalDaCotacao() {
+        Map<String, BigDecimal> precos = new java.util.HashMap<>();
+        precos.put("ARROZ", new BigDecimal("5.00"));
+        precos.put("FEIJAO", new BigDecimal("8.00"));
+        MercadoFalso mercado = new MercadoFalso("Mercado", Map.of(), "0.00", "P1");
+        mercado.aoCotar(itens -> precos);
+        mercado.aoCalcularFrete(itens -> {
+            precos.put("ARROZ", new BigDecimal("100.00"));
+            return BigDecimal.ZERO;
+        });
+
+        List<CotacaoValida> cotacoes = avaliador.avaliar(List.of(mercado),
+                loteDe(Map.of("ARROZ", 2, "FEIJAO", 1)));
+
+        assertEquals(new BigDecimal("18.00"), cotacoes.get(0).total());
+    }
+
+    private MercadoFalso mercadoValido(String nome) {
+        return new MercadoFalso(nome,
+                Map.of("ARROZ", new BigDecimal("5.00"), "FEIJAO", new BigDecimal("8.00")), "0.00", "P1");
+    }
 }
