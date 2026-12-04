@@ -17,50 +17,72 @@ public class CaracterizacaoRateioTest {
     private final RepositorioGravador repositorio = new RepositorioGravador();
 
     @Test
-    public void fecharRodada_divideFreteIgualmenteMesmoComSubtotaisDiferentes() {
+    public void fecharRodada_rateiaFreteProporcionalAoSubtotalDeCadaPedido() {
         SistemaCompras sistema = criarSistema("1.00", "2.00");
         sistema.receberLista("ana", Map.of(SKU, 3));
         sistema.receberLista("bia", Map.of(SKU, 1));
 
         List<Pedido> pedidos = sistema.fecharRodada().getPedidos();
 
-        // Legado (RN-07): o frete ignora a proporção dos subtotais.
-        for (Pedido pedido : pedidos) {
-            assertValor("1.00", pedido.getFrete());
-        }
         assertEquals(2, pedidos.size());
+        assertValor("1.50", pedidos.get(0).getFrete());
+        assertValor("0.50", pedidos.get(1).getFrete());
     }
 
     @Test
-    public void fecharRodada_perdeCentavoAoArredondarFretePorComprador() {
+    public void fecharRodada_destinaCentavoDeFreteAoMaiorRestoEPreservaTotalDoLote() {
         SistemaCompras sistema = criarSistema("1.00", "0.01");
         sistema.receberLista("ana", Map.of(SKU, 1));
-        sistema.receberLista("bia", Map.of(SKU, 1));
-        sistema.receberLista("caio", Map.of(SKU, 1));
+        sistema.receberLista("bia", Map.of(SKU, 2));
+        sistema.receberLista("caio", Map.of(SKU, 4));
 
         ResultadoRodada resultado = sistema.fecharRodada();
+        List<Pedido> pedidos = resultado.getPedidos();
 
-        // Legado (RN-07): cada terço vira zero e a soma dos pedidos perde um centavo.
-        BigDecimal totalPedidos = resultado.getPedidos().stream()
+        assertEquals(3, pedidos.size());
+        assertValor("0.00", pedidos.get(0).getFrete());
+        assertValor("0.00", pedidos.get(1).getFrete());
+        assertValor("0.01", pedidos.get(2).getFrete());
+        BigDecimal totalPedidos = pedidos.stream()
                 .map(Pedido::getTotal).reduce(BigDecimal.ZERO, BigDecimal::add);
-        assertValor("3.00", totalPedidos);
-        assertValor("3.01", resultado.getTotalLote());
+        assertValor("7.01", resultado.getTotalLote());
+        assertEquals(0, resultado.getTotalLote().compareTo(totalPedidos));
     }
 
     @Test
-    public void fecharRodada_arredondaCadaCompradorAntesDeSomarValoresDoSku() {
-        SistemaCompras sistema = criarSistema("0.334", "0.00");
+    public void fecharRodada_rateiaValorArredondadoDaLinhaDoSkuPeloMaiorResto() {
+        SistemaCompras sistema = criarSistema("0.338", "0.00");
         sistema.receberLista("ana", Map.of(SKU, 1));
-        sistema.receberLista("bia", Map.of(SKU, 1));
+        sistema.receberLista("bia", Map.of(SKU, 2));
 
         ResultadoRodada resultado = sistema.fecharRodada();
+        List<Pedido> pedidos = resultado.getPedidos();
 
-        // Legado (RN-07): duas parcelas de 0,33 substituem a linha de 0,668, que arredondaria para 0,67.
-        assertEquals(2, resultado.getPedidos().size());
-        for (Pedido pedido : resultado.getPedidos()) {
-            assertValor("0.33", pedido.getValoresPorSku().get(SKU));
-        }
-        assertValor("0.66", resultado.getTotalLote());
+        // A linha arredondada tem 101 centavos. Um terço tem o maior resto.
+        assertEquals(2, pedidos.size());
+        assertValor("0.34", pedidos.get(0).getValoresPorSku().get(SKU));
+        assertValor("0.67", pedidos.get(1).getValoresPorSku().get(SKU));
+        assertValor("1.01", resultado.getTotalLote());
+    }
+
+    @Test
+    public void fecharRodada_desempataRestosPorCompradorEDistribuiCadaSkuSeparadamente() {
+        String outroSku = "ARR-0001";
+        Mercado mercado = new MercadoFalso("Mercado Teste",
+                Map.of(SKU, new BigDecimal("0.335"), outroSku, new BigDecimal("1.00")),
+                "0.00", PROTOCOLO);
+        SistemaCompras sistema = new SistemaCompras(List.of(mercado), repositorio);
+        sistema.receberLista("zoe", Map.of(SKU, 1));
+        sistema.receberLista("bia", Map.of(outroSku, 1));
+        sistema.receberLista("ana", Map.of(SKU, 1));
+
+        ResultadoRodada resultado = sistema.fecharRodada();
+        List<Pedido> pedidos = resultado.getPedidos();
+
+        assertEquals(Map.of(SKU, new BigDecimal("0.34")), pedidos.get(0).getValoresPorSku());
+        assertEquals(Map.of(outroSku, new BigDecimal("1.00")), pedidos.get(1).getValoresPorSku());
+        assertEquals(Map.of(SKU, new BigDecimal("0.33")), pedidos.get(2).getValoresPorSku());
+        assertValor("1.67", resultado.getTotalLote());
     }
 
     @Test
