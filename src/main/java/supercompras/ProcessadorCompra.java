@@ -16,6 +16,7 @@ final class ProcessadorCompra {
     private static final Logger LOG = Logger.getLogger(ProcessadorCompra.class.getName());
 
     CompraConfirmada comprar(List<CotacaoValida> cotacoes, Lote lote) {
+        assert cotacoes != null && lote != null;
         if (cotacoes.isEmpty()) {
             throw new SemCotacaoValidaException("nenhum mercado ofereceu cotação válida");
         }
@@ -54,14 +55,5 @@ final class ProcessadorCompra {
             }
         }
         return Collections.unmodifiableMap(precos);
-    }
-
-    String comprar(Mercado mercado, Map<String, Integer> lote, Map<String, BigDecimal> precos) {
-        try {
-            return mercado.comprar(lote, precos);
-        } catch (Exception e) {
-            e.printStackTrace();
-            return null;
-        }
     }
 }

@@ -34,15 +34,11 @@ public class SistemaCompras {
         contador++;
         Lote lote = Lote.de(listas);
 
-        Mercado vencedor = null;
-        Map<String, BigDecimal> melhorPrecos = null;
         List<CotacaoValida> cotacoes = avaliador.avaliar(mercados, lote);
-        if (!cotacoes.isEmpty()) {
-            vencedor = cotacoes.get(0).mercado();
-            melhorPrecos = cotacoes.get(0).precos();
-        }
-
-        String protocolo = new ProcessadorCompra().comprar(vencedor, lote.itens(), melhorPrecos);
+        CompraConfirmada compra = new ProcessadorCompra().comprar(cotacoes, lote);
+        Mercado vencedor = compra.cotacao().mercado();
+        Map<String, BigDecimal> melhorPrecos = compra.cotacao().precos();
+        String protocolo = compra.protocolo();
 
         ResultadoRodada resultado = new ResultadoRodada();
         resultado.mercadoVencedor = vencedor.nome();
