@@ -19,14 +19,18 @@ public class SistemaCompras {
     }
 
     public void receberLista(String compradorId, Map<String, Integer> itens) {
-        System.out.println("Recebendo lista de " + LogSeguro.sanitizar(compradorId)
-                + " com itens " + LogSeguro.sanitizar(String.valueOf(itens)));
+        registrarRecebimento(compradorId, itens);
         ValidadorEntrada.validarComprador(compradorId);
         Map<String, Integer> itensValidados = ValidadorEntrada.validarItens(itens);
         if (itensValidados == null) {
             return;
         }
         listas.put(compradorId, itensValidados);
+    }
+
+    private void registrarRecebimento(String compradorId, Map<String, Integer> itens) {
+        System.out.println("Recebendo lista de " + LogSeguro.sanitizar(compradorId)
+                + " com itens " + LogSeguro.sanitizar(String.valueOf(itens)));
     }
 
     // fecha a rodada: cota, compra e divide
