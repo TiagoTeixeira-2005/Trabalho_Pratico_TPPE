@@ -52,6 +52,6 @@ final class AvaliadorCotacao {
     }
 
     private void registrarFalhaNaCotacao(Mercado mercado) {
-        System.out.println("erro no mercado " + mercado.nome());
+        System.out.println("erro no mercado " + LogSeguro.sanitizar(mercado.nome()));
     }
 }
