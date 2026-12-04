@@ -8,30 +8,47 @@ import java.util.Map;
 
 final class AvaliadorCotacao {
 
+    private static final BigDecimal PRECO_MINIMO = new BigDecimal("0.01");
+
     List<CotacaoValida> avaliar(List<Mercado> mercados, Lote lote) {
         List<CotacaoValida> cotacoes = new ArrayList<>();
         for (Mercado mercado : mercados) {
             try {
-                Map<String, BigDecimal> precos = mercado.cotarPrecosUnitarios(lote.itens());
+                String nome = mercado.nome();
+                Map<String, BigDecimal> precos = Map.copyOf(mercado.cotarPrecosUnitarios(lote.itens()));
+                BigDecimal frete = mercado.frete(lote.itens());
+                if (!cotacaoValida(nome, precos, frete, lote)) {
+                    registrarFalhaNaCotacao(mercado);
+                    continue;
+                }
                 BigDecimal subtotal = BigDecimal.ZERO;
                 for (Map.Entry<String, Integer> item : lote.itens().entrySet()) {
-                    BigDecimal precoUnitario = precos.get(item.getKey());
-                    if (precoUnitario != null) {
-                        BigDecimal totalLinha = Dinheiro.arredondar(
-                                precoUnitario.multiply(BigDecimal.valueOf(item.getValue())));
-                        subtotal = subtotal.add(totalLinha);
-                    }
+                    BigDecimal totalLinha = Dinheiro.arredondar(
+                            precos.get(item.getKey()).multiply(BigDecimal.valueOf(item.getValue())));
+                    subtotal = subtotal.add(totalLinha);
                 }
-                BigDecimal frete = mercado.frete(lote.itens());
                 BigDecimal total = subtotal.add(frete);
-                cotacoes.add(new CotacaoValida(mercado, mercado.nome(), precos, frete, total));
-            } catch (Throwable t) {
+                cotacoes.add(new CotacaoValida(mercado, nome, precos, frete, total));
+            } catch (MercadoIndisponivelException | RuntimeException e) {
                 registrarFalhaNaCotacao(mercado);
             }
         }
         cotacoes.sort(Comparator.comparing(CotacaoValida::total)
                 .thenComparing(CotacaoValida::nome));
         return cotacoes;
+    }
+
+    private boolean cotacaoValida(String nome, Map<String, BigDecimal> precos, BigDecimal frete, Lote lote) {
+        if (nome == null || nome.isBlank() || frete == null || frete.signum() < 0) {
+            return false;
+        }
+        for (String sku : lote.itens().keySet()) {
+            BigDecimal preco = precos.get(sku);
+            if (preco == null || preco.compareTo(PRECO_MINIMO) < 0) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private void registrarFalhaNaCotacao(Mercado mercado) {

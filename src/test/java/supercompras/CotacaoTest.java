@@ -85,4 +85,114 @@ public class CotacaoTest {
 
         assertThrows(UnsupportedOperationException.class, () -> mercado.loteRecebido.put("ARROZ", 999));
     }
+
+    @Test
+    public void mercadoSemSkuDoLoteFicaForaDaLista() {
+        MercadoFalso completo = new MercadoFalso("Completo",
+                Map.of("ARROZ", new BigDecimal("5.00"), "FEIJAO", new BigDecimal("8.00")), "0.00", "P1");
+        MercadoFalso semFeijao = new MercadoFalso("SemFeijao",
+                Map.of("ARROZ", new BigDecimal("5.00")), "0.00", "P2");
+
+        List<CotacaoValida> cotacoes = avaliador.avaliar(List.of(completo, semFeijao),
+                loteDe(Map.of("ARROZ", 2, "FEIJAO", 1)));
+
+        assertEquals(1, cotacoes.size());
+        assertEquals(completo, cotacoes.get(0).mercado());
+    }
+
+    @Test
+    public void mercadoIndisponivelNaCotacaoFicaForaDaLista() {
+        MercadoFalso indisponivel = new MercadoFalso("Indisponivel", Map.of(), "0.00", "P1");
+        indisponivel.aoCotar(itens -> {
+            throw new MercadoIndisponivelException("fora do ar");
+        });
+        MercadoFalso valido = mercadoValido("Valido");
+
+        List<CotacaoValida> cotacoes = avaliador.avaliar(List.of(indisponivel, valido),
+                loteDe(Map.of("ARROZ", 2, "FEIJAO", 1)));
+
+        assertEquals(1, cotacoes.size());
+        assertEquals(valido, cotacoes.get(0).mercado());
+    }
+
+    @Test
+    public void runtimeExceptionNaCotacaoFazMercadoFicarForaDaLista() {
+        MercadoFalso comFalha = new MercadoFalso("ComFalha", Map.of(), "0.00", "P1");
+        comFalha.aoCotar(itens -> {
+            throw new IllegalStateException("falha inesperada");
+        });
+        MercadoFalso valido = mercadoValido("Valido");
+
+        List<CotacaoValida> cotacoes = avaliador.avaliar(List.of(comFalha, valido),
+                loteDe(Map.of("ARROZ", 2, "FEIJAO", 1)));
+
+        assertEquals(1, cotacoes.size());
+        assertEquals(valido, cotacoes.get(0).mercado());
+    }
+
+    @Test
+    public void errorNaCotacaoPropaga() {
+        MercadoFalso comErro = new MercadoFalso("ComErro", Map.of(), "0.00", "P1");
+        comErro.aoCotar(itens -> {
+            throw new OutOfMemoryError("falha grave");
+        });
+
+        assertThrows(OutOfMemoryError.class, () -> avaliador.avaliar(List.of(comErro),
+                loteDe(Map.of("ARROZ", 2, "FEIJAO", 1))));
+    }
+
+    @Test
+    public void nomeEmBrancoFazMercadoFicarForaDaLista() {
+        MercadoFalso semNome = mercadoValido("   ");
+
+        List<CotacaoValida> cotacoes = avaliador.avaliar(List.of(semNome),
+                loteDe(Map.of("ARROZ", 2, "FEIJAO", 1)));
+
+        assertEquals(0, cotacoes.size());
+    }
+
+    @Test
+    public void precoMenorQueUmCentavoFazMercadoFicarForaDaLista() {
+        MercadoFalso precoBaixo = new MercadoFalso("PrecoBaixo",
+                Map.of("ARROZ", new BigDecimal("0.009"), "FEIJAO", new BigDecimal("8.00")), "0.00", "P1");
+
+        List<CotacaoValida> cotacoes = avaliador.avaliar(List.of(precoBaixo),
+                loteDe(Map.of("ARROZ", 2, "FEIJAO", 1)));
+
+        assertEquals(0, cotacoes.size());
+    }
+
+    @Test
+    public void freteNegativoFazMercadoFicarForaDaLista() {
+        MercadoFalso freteNegativo = mercadoValido("FreteNegativo");
+        freteNegativo.aoCalcularFrete(itens -> new BigDecimal("-0.01"));
+
+        List<CotacaoValida> cotacoes = avaliador.avaliar(List.of(freteNegativo),
+                loteDe(Map.of("ARROZ", 2, "FEIJAO", 1)));
+
+        assertEquals(0, cotacoes.size());
+    }
+
+    @Test
+    public void alterarMapaDePrecosDepoisDeDevolverNaoMudaTotalDaCotacao() {
+        Map<String, BigDecimal> precos = new java.util.HashMap<>();
+        precos.put("ARROZ", new BigDecimal("5.00"));
+        precos.put("FEIJAO", new BigDecimal("8.00"));
+        MercadoFalso mercado = new MercadoFalso("Mercado", Map.of(), "0.00", "P1");
+        mercado.aoCotar(itens -> precos);
+        mercado.aoCalcularFrete(itens -> {
+            precos.put("ARROZ", new BigDecimal("100.00"));
+            return BigDecimal.ZERO;
+        });
+
+        List<CotacaoValida> cotacoes = avaliador.avaliar(List.of(mercado),
+                loteDe(Map.of("ARROZ", 2, "FEIJAO", 1)));
+
+        assertEquals(new BigDecimal("18.00"), cotacoes.get(0).total());
+    }
+
+    private MercadoFalso mercadoValido(String nome) {
+        return new MercadoFalso(nome,
+                Map.of("ARROZ", new BigDecimal("5.00"), "FEIJAO", new BigDecimal("8.00")), "0.00", "P1");
+    }
 }
