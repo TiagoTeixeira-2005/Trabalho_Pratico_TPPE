@@ -2,6 +2,7 @@ package supercompras;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.assertNull;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Proxy;
@@ -108,7 +109,7 @@ public class PedidoRepositorioJdbcTest {
 		repositorio.salvar(pedido);
 		List<Pedido> encontrados = repositorio.buscarPorComprador("ana");
 		assertEquals(1,encontrados.size());
-		assertEquals("null", encontrados.get(0).getProtocolo());
+		assertNull(encontrados.get(0).getProtocolo());
 	}
 	
 	@Test
