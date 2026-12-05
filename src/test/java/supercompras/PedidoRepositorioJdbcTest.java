@@ -185,4 +185,14 @@ public class PedidoRepositorioJdbcTest {
 
 	    assertNotNull(e.getCause());
 	}
+	
+	@Test
+	public void DesfazPedido() throws SQLException {
+		Pedido pedido = novoPedido ("P7-ana","ana","Mercado Central");
+		pedido.getItens().put("SKU-COM-MUITOS-CARACTERES-MESMO+20", 1);
+		pedido.getValoresPorSku().put("SKU-COM-MAIS-DE-VINTE-CARACTERES", new BigDecimal("5.00"));
+		
+		assertThrows(PersistenciaException.class, () -> repositorio.salvar(pedido));
+		assertTrue(repositorio.buscarPorComprador("ana").isEmpty());
+	}
 }
