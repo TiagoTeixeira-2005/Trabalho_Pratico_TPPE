@@ -42,6 +42,7 @@ public class PedidoRepositorioJdbc implements PedidoRepositorio {
         try (PreparedStatement psPedido = c.prepareStatement(INSERTPEDIDO);
     		PreparedStatement psItem = c.prepareStatement(INSERTITEM)){
             	
+        		c.setAutoCommit(false);
         		psPedido.setString(1, p.getId());
         		psPedido.setString(2, p.getCompradorId());
         		psPedido.setString(3, p.getMercado());
@@ -58,7 +59,14 @@ public class PedidoRepositorioJdbc implements PedidoRepositorio {
             	psItem.setBigDecimal(4, p.getValoresPorSku().get(e.getKey()));
             	psItem.executeUpdate();
             }
+            c.commit();
         } catch (SQLException e) {
+        	try {
+        		
+        		c.rollback();
+        	} catch (SQLException ex) {
+        		e.addSuppressed(ex);
+        	}
         	throw new PersistenciaException("Falha ao salvar pedido", e);
         }
     }
