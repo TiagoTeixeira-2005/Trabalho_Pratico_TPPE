@@ -52,7 +52,7 @@ _Em até 10 linhas: antes (o legado) e depois (suas classes e responsabilidades)
 | RN-05 | | | | |
 | RN-06 | | | | |
 | RN-07 | | | | |
-| RN-08 | | | | |
+| RN-08 | `ProcessadorCompraTest`<br>`FecharRodadaCompraTest`<br>`CaracterizacaoCompraTest` |`51c5a58`<br>`4388227`<br>`f62bd4f` | `6e4f41c`<br>`5558214`<br>`5d41b77` | |
 | RN-09 | | | | |
 | RN-10 | | | | |
 | RN-11 | | | | |

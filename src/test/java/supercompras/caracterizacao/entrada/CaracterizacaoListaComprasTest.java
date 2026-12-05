@@ -2,7 +2,6 @@ package supercompras.caracterizacao.entrada;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertThrows;
-import static org.junit.Assert.assertTrue;
 
 import java.math.BigDecimal;
 import java.util.HashMap;
@@ -15,6 +14,7 @@ import supercompras.Mercado;
 import supercompras.Pedido;
 import supercompras.PedidoRepositorio;
 import supercompras.SistemaCompras;
+import supercompras.SemCotacaoValidaException;
 
 /**
  * CARACTERIZAÇÃO (dupla A, Vilmar): registra o que o legado faz HOJE com o CONTEÚDO da lista de compras.
@@ -160,16 +160,13 @@ public class CaracterizacaoListaComprasTest {
 
     // ---------- Nulos ----------
 
-    // legado: viola RN-02 (null como sinal). A lista nula é descartada em silêncio, sem exceção:
-    // a rodada fecha normalmente e o comprador simplesmente não aparece.
+    // Legado da RN-02: receberLista descarta o mapa nulo em silêncio e a rodada fica sem listas.
     @Test
     public void legadoIgnoraMapaNuloSemErro() {
         SistemaCompras sistema = novoSistema();
 
         sistema.receberLista(COMPRADOR, null);
-        List<Pedido> pedidos = sistema.fecharRodada().getPedidos();
-
-        assertTrue(pedidos.isEmpty());
+        assertThrows(IllegalStateException.class, sistema::fecharRodada);
     }
 
     // legado: viola RN-02 (falha longe da origem). receberLista aceita a quantidade nula sem reclamar;
@@ -182,7 +179,7 @@ public class CaracterizacaoListaComprasTest {
 
         sistema.receberLista(COMPRADOR, itens);
 
-        assertThrows(NullPointerException.class, sistema::fecharRodada);
+        assertThrows(SemCotacaoValidaException.class, sistema::fecharRodada);
     }
 
     // legado: viola RN-02 (falha longe da origem). receberLista aceita o SKU nulo sem reclamar;

@@ -1,5 +1,6 @@
 package supercompras;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertThrows;
@@ -114,33 +115,48 @@ public class CaracterizacaoRateioTest {
     }
 
     @Test
-    public void fecharRodada_semListasDevolveResultadoVazioNoLegado() {
-        SistemaCompras sistema = criarSistema("1.00", "1.00");
+    public void fecharRodada_semListasFalhaAntesDeConsultarMercado() {
+        MercadoFalso mercado = criarMercado("1.00", "1.00");
+        SistemaCompras sistema = new SistemaCompras(List.of(mercado), repositorio);
 
-        // Legado (RN-10): aceita a rodada sem listas e segue até confirmar a compra.
-        ResultadoRodada resultado = sistema.fecharRodada();
-
-        assertEquals(PROTOCOLO, resultado.getProtocolo());
-        assertTrue(resultado.getPedidos().isEmpty());
+        assertThrows(IllegalStateException.class, sistema::fecharRodada);
+        assertEquals(0, mercado.chamadasCotar);
+        assertEquals(0, mercado.chamadasFrete);
+        assertEquals(0, mercado.chamadasComprar);
         assertTrue(repositorio.tentativas.isEmpty());
     }
 
     @Test
-    public void fecharRodada_comFalhaAoSalvarInterrompeGravacaoEMantemListasPendentes() {
+    public void fecharRodada_tentaSalvarTodosOsPedidosEAgregaFalhasComContexto() {
         SistemaCompras sistema = criarSistema("1.00", "0.00");
-        sistema.receberLista("ana", Map.of(SKU, 1));
         sistema.receberLista("bia", Map.of(SKU, 1));
         sistema.receberLista("caio", Map.of(SKU, 1));
-        PersistenciaException falha = new PersistenciaException("Falha no repositório", null);
-        repositorio.falhaNaSegundaTentativa = falha;
+        sistema.receberLista("ana", Map.of(SKU, 1));
+        sistema.receberLista("zoe", Map.of(SKU, 1));
+        PersistenciaException primeira = new PersistenciaException("Falha ao gravar Bia", null);
+        RuntimeException segunda = new IllegalStateException("Falha ao gravar Ana");
+        repositorio.falhas = Map.of("bia", primeira, "ana", segunda);
 
-        // Legado (RN-10): propaga a falha original, pula Caio e tenta gravar Ana de novo na próxima rodada.
-        assertSame(falha, assertThrows(PersistenciaException.class, sistema::fecharRodada));
-        assertEquals(List.of("ana", "bia"), repositorio.tentativas);
+        PersistenciaException erro = assertThrows(PersistenciaException.class, sistema::fecharRodada);
 
-        sistema.fecharRodada();
+        assertEquals(List.of("bia", "caio", "ana", "zoe"), repositorio.tentativas);
+        assertTrue(erro.getMessage().contains(PROTOCOLO));
+        assertTrue(erro.getMessage().contains("Mercado Teste"));
+        assertSame(primeira, erro.getCause());
+        assertArrayEquals(new Throwable[]{segunda}, erro.getSuppressed());
+    }
 
-        assertEquals(List.of("ana", "bia", "ana", "bia", "caio"), repositorio.tentativas);
+    @Test
+    public void fecharRodada_falhaAoSalvarEncerraRodadaSemRepetirCompra() {
+        MercadoFalso mercado = criarMercado("1.00", "0.00");
+        SistemaCompras sistema = new SistemaCompras(List.of(mercado), repositorio);
+        sistema.receberLista("ana", Map.of(SKU, 1));
+        repositorio.falhas = Map.of("ana", new PersistenciaException("Falha no repositório", null));
+
+        assertThrows(PersistenciaException.class, sistema::fecharRodada);
+        assertThrows(IllegalStateException.class, sistema::fecharRodada);
+        assertEquals(1, mercado.chamadasComprar);
+        assertEquals(List.of("ana"), repositorio.tentativas);
     }
 
     @Test
@@ -157,9 +173,12 @@ public class CaracterizacaoRateioTest {
     }
 
     private SistemaCompras criarSistema(String preco, String frete) {
-        Mercado mercado = new MercadoFalso("Mercado Teste",
+        return new SistemaCompras(List.of(criarMercado(preco, frete)), repositorio);
+    }
+
+    private MercadoFalso criarMercado(String preco, String frete) {
+        return new MercadoFalso("Mercado Teste",
                 Map.of(SKU, new BigDecimal(preco)), frete, PROTOCOLO);
-        return new SistemaCompras(List.of(mercado), repositorio);
     }
 
     private static void assertValor(String esperado, BigDecimal atual) {
@@ -169,13 +188,14 @@ public class CaracterizacaoRateioTest {
 
     private static class RepositorioGravador implements PedidoRepositorio {
         private final List<String> tentativas = new ArrayList<>();
-        private PersistenciaException falhaNaSegundaTentativa;
+        private Map<String, RuntimeException> falhas = Map.of();
 
         @Override
         public void salvar(Pedido pedido) {
             tentativas.add(pedido.getCompradorId());
-            if (tentativas.size() == 2 && falhaNaSegundaTentativa != null) {
-                throw falhaNaSegundaTentativa;
+            RuntimeException falha = falhas.get(pedido.getCompradorId());
+            if (falha != null) {
+                throw falha;
             }
         }
 
