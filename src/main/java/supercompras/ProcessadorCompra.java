@@ -34,7 +34,7 @@ final class ProcessadorCompra {
             } catch (MercadoIndisponivelException | RuntimeException e) {
                 falhas.add(e);
             }
-            if (protocolo != null && !protocolo.isBlank()) {
+            if (!emBranco(protocolo)) {
                 return new CompraConfirmada(cotacao, protocolo);
             }
             LOG.log(Level.WARNING, "Compra não confirmada por um mercado (tentativa {0} de {1})",
@@ -55,5 +55,10 @@ final class ProcessadorCompra {
             }
         }
         return Collections.unmodifiableMap(precos);
+    }
+
+    private static boolean emBranco(String texto) {
+        return texto == null
+                || texto.codePoints().allMatch(c -> Character.isWhitespace(c) || Character.isSpaceChar(c));
     }
 }
