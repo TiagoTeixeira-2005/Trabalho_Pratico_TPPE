@@ -32,10 +32,28 @@ final class ValidadorEntrada {
     }
 
     /**
-     * Barricada da RN-02: devolve o mapa que deve ser guardado.
-     * Por enquanto devolve o próprio mapa recebido, sem cópia, e {@code null} continua passando.
+     * Barricada da RN-02: lança {@link EntradaInvalidaException} se a lista for inválida e devolve o mapa que
+     * deve ser guardado. Fail fast: mapa, SKU ou quantidade nulos são barrados aqui, e não viram
+     * NullPointerException no fecharRodada. A mensagem não traz o SKU nem a quantidade.
+     * Por enquanto devolve o próprio mapa recebido, sem cópia.
      */
     static Map<String, Integer> validarItens(Map<String, Integer> itens) {
+        if (itens == null || itens.isEmpty() || itens.size() > 20) {
+            throw new EntradaInvalidaException("lista de compras inválida");
+        }
+        for (Map.Entry<String, Integer> item : itens.entrySet()) {
+            if (!skuValido(item.getKey()) || !quantidadeValida(item.getValue())) {
+                throw new EntradaInvalidaException("lista de compras inválida");
+            }
+        }
         return itens;
+    }
+
+    private static boolean skuValido(String sku) {
+        return sku != null && sku.matches("[A-Z]{3}-[0-9]{4}");
+    }
+
+    private static boolean quantidadeValida(Integer quantidade) {
+        return quantidade != null && quantidade >= 1 && quantidade <= 999;
     }
 }

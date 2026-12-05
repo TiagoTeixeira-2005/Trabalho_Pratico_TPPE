@@ -22,9 +22,6 @@ public class SistemaCompras {
         registrarRecebimento(compradorId, itens);
         ValidadorEntrada.validarComprador(compradorId);
         Map<String, Integer> itensValidados = ValidadorEntrada.validarItens(itens);
-        if (itensValidados == null) {
-            return;
-        }
         listas.put(compradorId, itensValidados);
     }
 
