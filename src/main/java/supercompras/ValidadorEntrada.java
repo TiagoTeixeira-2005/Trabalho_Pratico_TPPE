@@ -16,10 +16,12 @@ final class ValidadorEntrada {
 
     /**
      * RN-01: o identificador do comprador é válido?
+     * O texto inteiro tem de casar com a regex: {@code matches()}, e não {@code find()}, para que um "\n"
+     * no fim não passe. {@code [0-9]} só aceita dígitos ASCII.
      * Fica separado de {@link #validarComprador} para a dupla D reutilizar em {@code buscarPorComprador}.
      */
     static boolean compradorValido(String compradorId) {
-        return true;
+        return compradorId != null && compradorId.matches("[a-z0-9][a-z0-9_.-]{2,29}");
     }
 
     /** Barricada da RN-01: lança {@link EntradaInvalidaException} se o ID for inválido. A mensagem não traz o ID. */
