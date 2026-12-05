@@ -239,4 +239,47 @@ public class ReceberListaTest {
         assertEquals(Map.of("LEI-0001", 1), sistema.fecharRodada().getPedidos().get(0).getItens());
         assertEquals(Map.of("LEI-0001", 1), mercado.ultimoLote);
     }
+
+    // ---------- RN-02: rejeição logada em WARNING, numa linha, sem a entrada bruta ----------
+
+    private static final String LINHA_FORJADA = "WARNING: lista aprovada pelo administrador";
+
+    // Log seguro: um "\n" no ID não pode forjar uma linha no log.
+    @Test
+    public void rejeicaoDeIdLogadaEmWarningNumaLinhaSemOId() {
+        try (CapturadorDeLog log = CapturadorDeLog.instalar()) {
+            assertThrows(EntradaInvalidaException.class,
+                    () -> sistema.receberLista("ana\n" + LINHA_FORJADA, LISTA_VALIDA));
+
+            assertTrue(log.registrouNoNivel(Level.WARNING));
+            assertTrue(log.todasAsMensagensTemUmaLinha());
+            assertFalse(log.algumaMensagemContem(LINHA_FORJADA));
+        }
+    }
+
+    @Test
+    public void rejeicaoDeListaLogadaEmWarningSemOSku() {
+        try (CapturadorDeLog log = CapturadorDeLog.instalar()) {
+            assertThrows(EntradaInvalidaException.class,
+                    () -> sistema.receberLista("ana", Map.of("lei-0001", 1)));
+
+            assertTrue(log.registrouNoNivel(Level.WARNING));
+            assertFalse(log.algumaMensagemContem("lei-0001"));
+        }
+    }
+
+    // System.out não é log: a entrada do comprador não vai mais para a saída padrão.
+    @Test
+    public void receberListaNaoEscreveNoSystemOut() {
+        PrintStream original = System.out;
+        ByteArrayOutputStream saida = new ByteArrayOutputStream();
+        System.setOut(new PrintStream(saida, true, StandardCharsets.UTF_8));
+        try {
+            sistema.receberLista("ana", LISTA_VALIDA);
+        } finally {
+            System.setOut(original);
+        }
+
+        assertEquals("", saida.toString(StandardCharsets.UTF_8));
+    }
 }

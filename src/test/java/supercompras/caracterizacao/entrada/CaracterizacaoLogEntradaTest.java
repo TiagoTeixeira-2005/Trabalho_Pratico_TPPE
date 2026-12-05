@@ -130,18 +130,6 @@ public class CaracterizacaoLogEntradaTest {
         return new SistemaCompras(List.of(mercados), new RepositorioNulo());
     }
 
-    // legado: viola RN-02 (o log não pode conter a entrada bruta) e usa System.out como log.
-    @Test
-    public void legadoEscreveEntradaBrutaNoSystemOut() {
-        SistemaCompras sistema = sistemaCom(new MercadoFixo("Mercado A"));
-
-        sistema.receberLista("ana", Map.of("LEI-0001", 2));
-
-        String saida = saidaCapturada.toString(StandardCharsets.UTF_8);
-        assertTrue(saida.contains("ana"));
-        assertTrue(saida.contains("LEI-0001=2"));
-    }
-
     // legado: viola RN-11 (log injection). O nome do mercado vem de um sistema externo não confiável;
     // quando a cotação falha, ele é impresso sem sanitizar (linha 64) e forja uma linha.
     @Test
