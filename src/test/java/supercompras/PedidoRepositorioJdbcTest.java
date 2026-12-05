@@ -166,4 +166,12 @@ public class PedidoRepositorioJdbcTest {
 		
 		assertNotNull(e.getCause());
 	}
+	
+	@Test
+	public void falhaBuscaCompradorLancaPersistenciaException() throws SQLException {
+		conexao.close();
+		PersistenciaException e = assertThrows(PersistenciaException.class, () -> repositorio.buscarPorComprador("ana"));
+		
+		assertNotNull(e.getCause());
+	}
 }
