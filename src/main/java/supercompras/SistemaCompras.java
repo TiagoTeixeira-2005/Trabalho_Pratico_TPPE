@@ -11,7 +11,6 @@ public class SistemaCompras {
     private final List<Mercado> mercados;
     private final PedidoRepositorio repo;
     private final Map<String, Map<String, Integer>> listas = new LinkedHashMap<>();
-    static int contador = 0;
     private final AvaliadorCotacao avaliador = new AvaliadorCotacao();
 
     public SistemaCompras(List<Mercado> mercados, PedidoRepositorio repo) {
@@ -19,13 +18,19 @@ public class SistemaCompras {
         this.repo = repo;
     }
 
-    // recebe a lista de um comprador
     public void receberLista(String compradorId, Map<String, Integer> itens) {
-        System.out.println("Recebendo lista de " + compradorId + " com itens " + itens);
-        if (itens == null) {
+        registrarRecebimento(compradorId, itens);
+        ValidadorEntrada.validarComprador(compradorId);
+        Map<String, Integer> itensValidados = ValidadorEntrada.validarItens(itens);
+        if (itensValidados == null) {
             return;
         }
-        listas.put(compradorId, itens);
+        listas.put(compradorId, itensValidados);
+    }
+
+    private void registrarRecebimento(String compradorId, Map<String, Integer> itens) {
+        System.out.println("Recebendo lista de " + LogSeguro.sanitizar(compradorId)
+                + " com itens " + LogSeguro.sanitizar(String.valueOf(itens)));
     }
 
     // fecha a rodada: cota, compra e divide
@@ -33,7 +38,6 @@ public class SistemaCompras {
         if (listas.isEmpty()) {
             throw new IllegalStateException("Não há listas pendentes para fechar a rodada");
         }
-        contador++;
         Lote lote = Lote.de(listas);
 
         List<CotacaoValida> cotacoes = avaliador.avaliar(mercados, lote);
