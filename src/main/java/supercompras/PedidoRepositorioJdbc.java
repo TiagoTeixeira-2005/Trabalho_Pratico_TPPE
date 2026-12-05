@@ -12,9 +12,9 @@ import java.util.Map;
 
 public class PedidoRepositorioJdbc implements PedidoRepositorio {
     
-	private static final String SELECTITENS = "SELECT * FROM pedido_item WHERE pedido_id = '";
+	private static final String SELECTITENS = "SELECT * FROM pedido_item WHERE pedido_id = ?";
 
-	private static final String SELECTPEDIDO = "SELECT * FROM pedido WHERE comprador_id = '";
+	private static final String SELECTPEDIDO = "SELECT * FROM pedido WHERE comprador_id = ?";
 
 	private static final String INSERTITEM = "INSERT INTO pedido_item VALUES (?, ?, ?, ?)";
 
@@ -65,12 +65,15 @@ public class PedidoRepositorioJdbc implements PedidoRepositorio {
 
     public List<Pedido> buscarPorComprador(String compradorId) {
         List<Pedido> r = new ArrayList<>();
-        try (Statement s = c.createStatement(); ResultSet rs = s.executeQuery(SELECTPEDIDO + compradorId + "'")) {
-            while (rs.next()) {
-                Pedido p = mapearPedido(rs);
-                carregarItens(p);
-                r.add(p);
-            }
+        try (PreparedStatement ps = c.prepareStatement(SELECTPEDIDO) ) {
+            ps.setString(1, compradorId);
+        	try(ResultSet rs = ps.executeQuery()){
+	            while (rs.next()) {
+	                Pedido p = mapearPedido(rs);
+	                carregarItens(p);
+	                r.add(p);
+	            }
+        	}
         } catch (SQLException e) {
             e.printStackTrace();
         }
@@ -78,10 +81,13 @@ public class PedidoRepositorioJdbc implements PedidoRepositorio {
     }
 
 	private void carregarItens(Pedido p) throws SQLException {
-		try(Statement s2 = c.createStatement(); ResultSet ri = s2.executeQuery(SELECTITENS + p.getId() + "'")){
-			while (ri.next()) {
-			    p.getItens().put(ri.getString("sku"), ri.getInt("quantidade"));
-			    p.getValoresPorSku().put(ri.getString("sku"), ri.getBigDecimal("valor"));
+		try(PreparedStatement ps = c.prepareStatement(SELECTITENS)){
+			ps.setString(1, p.getId());
+			try(ResultSet ri = ps.executeQuery()){
+				while (ri.next()) {
+				    p.getItens().put(ri.getString("sku"), ri.getInt("quantidade"));
+				    p.getValoresPorSku().put(ri.getString("sku"), ri.getBigDecimal("valor"));
+				}
 			}
 		}
 	}
