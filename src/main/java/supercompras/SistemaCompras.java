@@ -2,12 +2,15 @@ package supercompras;
 
 import java.math.BigDecimal;
 import java.util.*;
+import java.util.logging.Logger;
 
 /**
  * Compras coletivas de supermercado.
  * (código legado: funciona "na maioria dos casos")
  */
 public class SistemaCompras {
+    private static final Logger LOG = Logger.getLogger(SistemaCompras.class.getName());
+
     private final List<Mercado> mercados;
     private final PedidoRepositorio repo;
     private final Map<String, Map<String, Integer>> listas = new LinkedHashMap<>();
@@ -19,18 +22,28 @@ public class SistemaCompras {
     }
 
     public void receberLista(String compradorId, Map<String, Integer> itens) {
-        ValidadorEntrada.validarComprador(compradorId);
-        if (listas.containsKey(compradorId)) {
-            throw new EntradaInvalidaException("comprador já enviou uma lista nesta rodada");
+        try {
+            ValidadorEntrada.validarComprador(compradorId);
+            if (listas.containsKey(compradorId)) {
+                throw new EntradaInvalidaException("comprador já enviou uma lista nesta rodada");
+            }
+            Map<String, Integer> itensValidados = ValidadorEntrada.validarItens(itens);
+            listas.put(compradorId, itensValidados);
+            registrarRecebimento(compradorId, itensValidados);
+        } catch (EntradaInvalidaException rejeicao) {
+            registrarRejeicao(rejeicao);
+            throw rejeicao;
         }
-        Map<String, Integer> itensValidados = ValidadorEntrada.validarItens(itens);
-        listas.put(compradorId, itensValidados);
-        registrarRecebimento(compradorId, itensValidados);
     }
 
+    /** Só chega aqui o que passou pela barricada; o detalhe fica em FINE, fora da saída padrão do console. */
     private void registrarRecebimento(String compradorId, Map<String, Integer> itens) {
-        System.out.println("Recebendo lista de " + LogSeguro.sanitizar(compradorId)
-                + " com itens " + LogSeguro.sanitizar(String.valueOf(itens)));
+        LOG.fine(() -> "Lista recebida de " + LogSeguro.sanitizar(compradorId) + " com " + itens.size() + " itens");
+    }
+
+    /** A mensagem da rejeição é sempre um texto fixo nosso, nunca a entrada bruta do comprador. */
+    private void registrarRejeicao(EntradaInvalidaException rejeicao) {
+        LOG.warning("Lista rejeitada: " + rejeicao.getMessage());
     }
 
     // fecha a rodada: cota, compra e divide
