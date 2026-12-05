@@ -1,20 +1,25 @@
 package supercompras;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
 
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Proxy;
 import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
-import java.sql.Statement;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
+
 
 public class PedidoRepositorioJdbcTest {
 	
@@ -31,13 +36,7 @@ public class PedidoRepositorioJdbcTest {
 	
 	@After
 	public void fecharBase() throws SQLException {
-		
-		if(conexao != null && !conexao.isClosed()) {
-			try (Statement state = conexao.createStatement()){
-				state.execute("DROP ALL OBJECTS");
-			}
-			conexao.close();
-		}
+		conexao.close();
 	}
 	
 	private static Pedido novoPedido(String id, String comprador, String mercado) {
@@ -55,8 +54,26 @@ public class PedidoRepositorioJdbcTest {
 		return pedido;
 	}
 	
+	private Connection conexaoQueContaStatements(Connection real, AtomicInteger contador) {
+        return (Connection) Proxy.newProxyInstance(
+                Connection.class.getClassLoader(),
+                new Class<?>[] { Connection.class },
+                (proxy, metodo, args) -> {
+                    String nome = metodo.getName();
+                    if (nome.equals("createStatement") || nome.equals("prepareStatement")) {
+                        contador.incrementAndGet();
+                    }
+                    try {
+                        return metodo.invoke(real, args);
+                    } catch (InvocationTargetException e) {
+                        throw e.getCause();
+                    }
+                });
+    }
+
+	
 	@Test
-	public void legado_salvaEBuscaPedidoComItens() {
+	public void salvaEBuscaPedidoComItens() {
 		
 		repositorio.salvar(novoPedido("p1-ana","ana", "Mercado Central"));
 		
@@ -77,14 +94,14 @@ public class PedidoRepositorioJdbcTest {
 	}
 	
 	@Test
-	public void legado_buscaDeCompradorInexistente() {
+	public void buscaDeCompradorInexistente() {
 		
 		repositorio.salvar(novoPedido("p1-ana","ana","Mercado Central"));
 		assertTrue(repositorio.buscarPorComprador("Tiago").isEmpty());
 	}
 	
 	@Test
-	public void legado_protocoloNulo() {
+	public void protocoloNulo() {
 		
 		Pedido pedido = novoPedido("p1b-ana","ana","Mercado Central");
 		pedido.setProtocolo(null);
@@ -95,11 +112,13 @@ public class PedidoRepositorioJdbcTest {
 	}
 	
 	@Test
-	public void legado_AspaSimplesFalhaGravacao() {
-		
-		Pedido pedido = novoPedido("p2-ana","ana","Mercado d'agua");
-		repositorio.salvar(pedido);
-		assertTrue(repositorio.buscarPorComprador("ana").isEmpty());
+	public void persisteNomeComApostrofo() {
+	    repositorio.salvar(novoPedido("p2-ana", "ana", "Mercado d'Água"));
+
+	    List<Pedido> encontrados = repositorio.buscarPorComprador("ana");
+
+	    assertEquals(1, encontrados.size());
+	    assertEquals("Mercado d'Água", encontrados.get(0).getMercado());
 	}
 	
 	@Test
