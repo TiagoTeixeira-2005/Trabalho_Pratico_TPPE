@@ -177,14 +177,12 @@ public class PedidoRepositorioJdbcTest {
 	
 	@Test
 	public void construtorLancaPesistenciaException() throws SQLException {
-		 String url = "jdbc:h2:mem:supercompras_" + UUID.randomUUID().toString().replace("-", "") + ";DB_CLOSE_DELAY=-1";
-		 Connection fechada = DriverManager.getConnection(url);
-		 fechada.close();
-		 
-		 PersistenciaException e = assertThrows(PersistenciaException.class, () -> new PedidoRepositoriojdbc(fechada));
-		 
-		 assertNotNull(e.getCause());
-		
-		
+		String url = "jdbc:h2:mem:supercompras_" + UUID.randomUUID().toString().replace("-", "") + ";DB_CLOSE_DELAY=-1";
+	    Connection fechada = DriverManager.getConnection(url);
+	    fechada.close();
+
+	    PersistenciaException e = assertThrows(PersistenciaException.class, () -> new PedidoRepositorioJdbc(fechada));
+
+	    assertNotNull(e.getCause());
 	}
 }

@@ -34,7 +34,7 @@ public class PedidoRepositorioJdbc implements PedidoRepositorio {
             s.execute(CRIARTABELAPEDIDO);
             s.execute(CRIARTABELAITEM);
         } catch (SQLException e) {
-            e.printStackTrace();
+        	 throw new PersistenciaException("Falha ao criar o esquema do banco", e);
         }
     }
 
