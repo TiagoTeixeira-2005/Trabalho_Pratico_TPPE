@@ -142,30 +142,6 @@ public class CaracterizacaoLogEntradaTest {
         assertTrue(saida.contains("LEI-0001=2"));
     }
 
-    // legado: viola RN-02 (rejeição logada em WARNING). Entrada inválida não gera nenhum registro
-    // no java.util.logging: a única "trilha" é o System.out.
-    @Test
-    public void legadoNaoRegistraEntradaInvalidaNoLogging() {
-        SistemaCompras sistema = sistemaCom(new MercadoFixo("Mercado A"));
-
-        try (CapturadorDeLog log = CapturadorDeLog.instalar()) {
-            sistema.receberLista("ANA", Map.of("lei-0001", 0));
-
-            assertTrue(log.vazio());
-        }
-    }
-
-    // legado: viola RN-11 (log injection). O \n no ID do comprador quebra a linha do "log"
-    // e o resto do ID vira uma linha nova, que parece escrita pelo sistema.
-    @Test
-    public void legadoPermiteQuebraDeLinhaNoIdForjarLinhaNoLog() {
-        SistemaCompras sistema = sistemaCom(new MercadoFixo("Mercado A"));
-
-        sistema.receberLista("ana\n" + LINHA_FORJADA, Map.of("LEI-0001", 1));
-
-        assertTrue(algumaLinhaComecaCom(LINHA_FORJADA));
-    }
-
     // legado: viola RN-11 (log injection). O nome do mercado vem de um sistema externo não confiável;
     // quando a cotação falha, ele é impresso sem sanitizar (linha 64) e forja uma linha.
     @Test
