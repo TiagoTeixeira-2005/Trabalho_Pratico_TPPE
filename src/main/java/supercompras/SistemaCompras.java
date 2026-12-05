@@ -21,6 +21,9 @@ public class SistemaCompras {
     public void receberLista(String compradorId, Map<String, Integer> itens) {
         registrarRecebimento(compradorId, itens);
         ValidadorEntrada.validarComprador(compradorId);
+        if (listas.containsKey(compradorId)) {
+            throw new EntradaInvalidaException("comprador já enviou uma lista nesta rodada");
+        }
         Map<String, Integer> itensValidados = ValidadorEntrada.validarItens(itens);
         listas.put(compradorId, itensValidados);
     }
