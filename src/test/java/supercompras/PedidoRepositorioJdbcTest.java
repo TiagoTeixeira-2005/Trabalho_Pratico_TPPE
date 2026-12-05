@@ -54,15 +54,19 @@ public class PedidoRepositorioJdbcTest {
 		pedido.setSubtotal(new BigDecimal("10.00"));
 		pedido.setFrete(new BigDecimal("2.00"));
 		pedido.setTotal(new BigDecimal("12.00"));
-		pedido.getItens().put("SKU1", 2);
-		pedido.getValoresPorSku().put("SKU1", new BigDecimal("10.00"));
+		pedido.setItens(new HashMap<>(Map.of("SKU1", 2)));
+		pedido.setValoresPorSku(new HashMap<>(Map.of("SKU1", new BigDecimal("10.00"))));
 		return pedido;
 	}
 	
 	private static Pedido pedidoComItemInvalido(String id) {
 	    Pedido pedido = novoPedido(id, "ana", "Mercado Central");
-	    pedido.getItens().put("SKU-COM-MAIS-DE-VINTE-CARACTERES", 1);
-	    pedido.getValoresPorSku().put("SKU-COM-MAIS-DE-VINTE-CARACTERES", new BigDecimal("5.00"));
+	    Map<String, Integer> itens = new HashMap<>(pedido.getItens());
+		itens.put("SKU-COM-MAIS-DE-VINTE-CARACTERES", 1);
+		pedido.setItens(itens);
+		Map<String, BigDecimal> valores = new HashMap<>(pedido.getValoresPorSku());
+		valores.put("SKU-COM-MAIS-DE-VINTE-CARACTERES", new BigDecimal("5.00"));
+		pedido.setValoresPorSku(valores);
 	    return pedido;
 	}
 	
@@ -180,8 +184,12 @@ public class PedidoRepositorioJdbcTest {
 	@Test
 	public void DesfazPedido() throws SQLException {
 		Pedido pedido = novoPedido ("P7-ana","ana","Mercado Central");
-		pedido.getItens().put("SKU-COM-MUITOS-CARACTERES-MESMO+20", 1);
-		pedido.getValoresPorSku().put("SKU-COM-MAIS-DE-VINTE-CARACTERES", new BigDecimal("5.00"));
+		Map<String, Integer> itens = new HashMap<>(pedido.getItens());
+		itens.put("SKU-COM-MUITOS-CARACTERES-MESMO+20", 1);
+		pedido.setItens(itens);
+		Map<String, BigDecimal> valores = new HashMap<>(pedido.getValoresPorSku());
+		valores.put("SKU-COM-MAIS-DE-VINTE-CARACTERES", new BigDecimal("5.00"));
+		pedido.setValoresPorSku(valores);
 		
 		assertThrows(PersistenciaException.class, () -> repositorio.salvar(pedido));
 		assertTrue(repositorio.buscarPorComprador("ana").isEmpty());
