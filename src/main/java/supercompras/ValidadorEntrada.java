@@ -1,13 +1,12 @@
 package supercompras;
 
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
  * Barricada da entrada de {@link SistemaCompras#receberLista}: tudo o que vem do comprador passa por aqui
- * antes de ser guardado.
- *
- * Fase 2 (refatoração): só o esqueleto, com as assinaturas combinadas. Ainda aceita tudo, exatamente como
- * o legado. As regras RN-01 e RN-02 entram na Fase 3, via TDD, trocando apenas os corpos.
+ * antes de ser guardado. Implementa a RN-01 (ID do comprador) e a RN-02 (conteúdo da lista).
  */
 final class ValidadorEntrada {
 
@@ -35,18 +34,26 @@ final class ValidadorEntrada {
      * Barricada da RN-02: lança {@link EntradaInvalidaException} se a lista for inválida e devolve o mapa que
      * deve ser guardado. Fail fast: mapa, SKU ou quantidade nulos são barrados aqui, e não viram
      * NullPointerException no fecharRodada. A mensagem não traz o SKU nem a quantidade.
-     * Por enquanto devolve o próprio mapa recebido, sem cópia.
+     *
+     * Cópia defensiva: o mapa do chamador é lido uma única vez, na cópia, e só a cópia é validada e devolvida
+     * (sem modificação possível). Assim, alterar o mapa depois, ou um mapa que muda entre leituras, não muda
+     * o que foi guardado. A cópia usa LinkedHashMap, que aceita nulos e mantém a ordem; Map.copyOf lançaria
+     * NullPointerException antes de os nulos serem rejeitados.
      */
     static Map<String, Integer> validarItens(Map<String, Integer> itens) {
-        if (itens == null || itens.isEmpty() || itens.size() > 20) {
+        if (itens == null) {
             throw new EntradaInvalidaException("lista de compras inválida");
         }
-        for (Map.Entry<String, Integer> item : itens.entrySet()) {
+        Map<String, Integer> copia = new LinkedHashMap<>(itens);
+        if (copia.isEmpty() || copia.size() > 20) {
+            throw new EntradaInvalidaException("lista de compras inválida");
+        }
+        for (Map.Entry<String, Integer> item : copia.entrySet()) {
             if (!skuValido(item.getKey()) || !quantidadeValida(item.getValue())) {
                 throw new EntradaInvalidaException("lista de compras inválida");
             }
         }
-        return itens;
+        return Collections.unmodifiableMap(copia);
     }
 
     private static boolean skuValido(String sku) {
