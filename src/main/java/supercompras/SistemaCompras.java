@@ -55,30 +55,21 @@ public class SistemaCompras {
 
         List<CotacaoValida> cotacoes = avaliador.avaliar(mercados, lote);
         CompraConfirmada compra = new ProcessadorCompra().comprar(cotacoes, lote);
-        Mercado vencedor = compra.cotacao().mercado();
-        Map<String, BigDecimal> melhorPrecos = compra.cotacao().precos();
-        String protocolo = compra.protocolo();
+        CotacaoValida cotacao = compra.cotacao();
 
         ResultadoRodada resultado = new ResultadoRodada();
-        resultado.mercadoVencedor = vencedor.nome();
-        resultado.protocolo = protocolo;
+        resultado.mercadoVencedor = cotacao.nome();
+        resultado.protocolo = compra.protocolo();
 
-        BigDecimal freteLote = null;
-        try {
-            freteLote = vencedor.frete(lote.itens());
-        } catch (Exception e) {
-        }
-
-        fracionar(resultado, vencedor, melhorPrecos, freteLote);
+        fracionar(resultado, cotacao);
         listas.clear();
-        salvarPedidos(resultado);
         resultado.pedidos.sort(Comparator.comparing(Pedido::getCompradorId,
                 Comparator.nullsLast(Comparator.naturalOrder())));
+        salvarPedidos(resultado);
         return resultado;
     }
 
-    private void fracionar(ResultadoRodada resultado, Mercado vencedor,
-                           Map<String, BigDecimal> melhorPrecos, BigDecimal freteLote) {
+    private void fracionar(ResultadoRodada resultado, CotacaoValida cotacao) {
         Map<String, Map<String, BigDecimal>> quantidadesPorSku = new HashMap<>();
         Map<String, Map<String, BigDecimal>> valoresPorComprador = new HashMap<>();
         listas.forEach((compradorId, itens) -> {
@@ -89,7 +80,7 @@ public class SistemaCompras {
         });
         quantidadesPorSku.forEach((sku, quantidades) -> {
             BigDecimal quantidadeLote = quantidades.values().stream().reduce(BigDecimal.ZERO, BigDecimal::add);
-            BigDecimal valorLinha = Dinheiro.arredondar(melhorPrecos.get(sku).multiply(quantidadeLote));
+            BigDecimal valorLinha = Dinheiro.arredondar(cotacao.precos().get(sku).multiply(quantidadeLote));
             RepartidorMaiorResto.repartir(valorLinha, quantidades).forEach((compradorId, valor) ->
                     valoresPorComprador.get(compradorId).put(sku, valor));
         });
@@ -97,7 +88,7 @@ public class SistemaCompras {
         Map<String, BigDecimal> subtotais = new HashMap<>();
         valoresPorComprador.forEach((compradorId, valores) -> subtotais.put(compradorId,
                 valores.values().stream().reduce(Dinheiro.deCentavos(0), BigDecimal::add)));
-        Map<String, BigDecimal> fretes = RepartidorMaiorResto.repartir(Dinheiro.arredondar(freteLote), subtotais);
+        Map<String, BigDecimal> fretes = RepartidorMaiorResto.repartir(Dinheiro.arredondar(cotacao.frete()), subtotais);
 
         String protocolo = resultado.getProtocolo();
         BigDecimal totalLote = Dinheiro.deCentavos(0);
@@ -105,7 +96,7 @@ public class SistemaCompras {
             Pedido pedido = new Pedido();
             pedido.setId(protocolo + "-" + compradorId);
             pedido.setCompradorId(compradorId);
-            pedido.setMercado(vencedor.nome());
+            pedido.setMercado(cotacao.nome());
             pedido.setProtocolo(protocolo);
             pedido.setItens(listas.get(compradorId));
             pedido.setValoresPorSku(valoresPorComprador.get(compradorId));

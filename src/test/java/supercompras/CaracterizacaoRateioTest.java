@@ -115,6 +115,36 @@ public class CaracterizacaoRateioTest {
     }
 
     @Test
+    public void fecharRodada_usaNomeEFreteDaCotacaoConfirmada() {
+        MercadoFalso mercado = new MercadoFalso("Mercado Teste",
+                Map.of(SKU, new BigDecimal("1.00")), "1.00", PROTOCOLO) {
+            @Override
+            public String nome() {
+                return chamadasComprar == 0 ? super.nome() : "Nome alterado";
+            }
+        };
+        mercado.aoComprar(itens -> {
+            mercado.aoCalcularFrete(lote -> {
+                throw new MercadoIndisponivelException("Frete indisponível após a compra");
+            });
+            return PROTOCOLO;
+        });
+        SistemaCompras sistema = new SistemaCompras(List.of(mercado), repositorio);
+        sistema.receberLista("ana", Map.of(SKU, 1));
+
+        ResultadoRodada resultado = sistema.fecharRodada();
+        Pedido pedido = resultado.getPedidos().get(0);
+
+        assertEquals("Mercado Teste", resultado.getMercadoVencedor());
+        assertEquals("Mercado Teste", pedido.getMercado());
+        assertEquals(new BigDecimal("1.00"), pedido.getFrete());
+        assertEquals(new BigDecimal("2.00"), resultado.getTotalLote());
+        assertThrows(IllegalStateException.class, sistema::fecharRodada);
+        assertEquals(1, mercado.chamadasFrete);
+        assertEquals(1, mercado.chamadasComprar);
+    }
+
+    @Test
     public void fecharRodada_semListasFalhaAntesDeConsultarMercado() {
         MercadoFalso mercado = criarMercado("1.00", "1.00");
         SistemaCompras sistema = new SistemaCompras(List.of(mercado), repositorio);
@@ -133,17 +163,17 @@ public class CaracterizacaoRateioTest {
         sistema.receberLista("caio", Map.of(SKU, 1));
         sistema.receberLista("ana", Map.of(SKU, 1));
         sistema.receberLista("zoe", Map.of(SKU, 1));
-        PersistenciaException primeira = new PersistenciaException("Falha ao gravar Bia", null);
-        RuntimeException segunda = new IllegalStateException("Falha ao gravar Ana");
-        repositorio.falhas = Map.of("bia", primeira, "ana", segunda);
+        RuntimeException falhaAna = new IllegalStateException("Falha ao gravar Ana");
+        PersistenciaException falhaBia = new PersistenciaException("Falha ao gravar Bia", null);
+        repositorio.falhas = Map.of("ana", falhaAna, "bia", falhaBia);
 
         PersistenciaException erro = assertThrows(PersistenciaException.class, sistema::fecharRodada);
 
-        assertEquals(List.of("bia", "caio", "ana", "zoe"), repositorio.tentativas);
+        assertEquals(List.of("ana", "bia", "caio", "zoe"), repositorio.tentativas);
         assertTrue(erro.getMessage().contains(PROTOCOLO));
         assertTrue(erro.getMessage().contains("Mercado Teste"));
-        assertSame(primeira, erro.getCause());
-        assertArrayEquals(new Throwable[]{segunda}, erro.getSuppressed());
+        assertSame(falhaAna, erro.getCause());
+        assertArrayEquals(new Throwable[]{falhaBia}, erro.getSuppressed());
     }
 
     @Test

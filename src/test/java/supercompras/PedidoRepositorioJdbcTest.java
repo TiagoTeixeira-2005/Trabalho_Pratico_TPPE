@@ -1,20 +1,30 @@
 package supercompras;
 
 import static org.junit.Assert.assertEquals;
-import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertFalse;
 
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Proxy;
 import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
-import java.sql.Statement;
+
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
+
 
 public class PedidoRepositorioJdbcTest {
 	
@@ -31,13 +41,7 @@ public class PedidoRepositorioJdbcTest {
 	
 	@After
 	public void fecharBase() throws SQLException {
-		
-		if(conexao != null && !conexao.isClosed()) {
-			try (Statement state = conexao.createStatement()){
-				state.execute("DROP ALL OBJECTS");
-			}
-			conexao.close();
-		}
+		conexao.close();
 	}
 	
 	private static Pedido novoPedido(String id, String comprador, String mercado) {
@@ -55,8 +59,16 @@ public class PedidoRepositorioJdbcTest {
 		return pedido;
 	}
 	
+	private static Pedido pedidoComItemInvalido(String id) {
+	    Pedido pedido = novoPedido(id, "ana", "Mercado Central");
+	    pedido.getItens().put("SKU-COM-MAIS-DE-VINTE-CARACTERES", 1);
+	    pedido.getValoresPorSku().put("SKU-COM-MAIS-DE-VINTE-CARACTERES", new BigDecimal("5.00"));
+	    return pedido;
+	}
+	
+	
 	@Test
-	public void legado_salvaEBuscaPedidoComItens() {
+	public void salvaEBuscaPedidoComItens() {
 		
 		repositorio.salvar(novoPedido("p1-ana","ana", "Mercado Central"));
 		
@@ -77,42 +89,59 @@ public class PedidoRepositorioJdbcTest {
 	}
 	
 	@Test
-	public void legado_buscaDeCompradorInexistente() {
+	public void buscaDeCompradorInexistente() {
 		
 		repositorio.salvar(novoPedido("p1-ana","ana","Mercado Central"));
 		assertTrue(repositorio.buscarPorComprador("Tiago").isEmpty());
 	}
 	
 	@Test
-	public void legado_protocoloNulo() {
+	public void protocoloNulo() {
 		
 		Pedido pedido = novoPedido("p1b-ana","ana","Mercado Central");
 		pedido.setProtocolo(null);
 		repositorio.salvar(pedido);
 		List<Pedido> encontrados = repositorio.buscarPorComprador("ana");
 		assertEquals(1,encontrados.size());
-		assertEquals("null", encontrados.get(0).getProtocolo());
+		assertNull(encontrados.get(0).getProtocolo());
 	}
 	
 	@Test
-	public void legado_AspaSimplesFalhaGravacao() {
-		
-		Pedido pedido = novoPedido("p2-ana","ana","Mercado d'agua");
-		repositorio.salvar(pedido);
-		assertTrue(repositorio.buscarPorComprador("ana").isEmpty());
+	public void persisteNomeComApostrofo() {
+	    repositorio.salvar(novoPedido("p2-ana", "ana", "Mercado d'Água"));
+
+	    List<Pedido> encontrados = repositorio.buscarPorComprador("ana");
+
+	    assertEquals(1, encontrados.size());
+	    assertEquals("Mercado d'Água", encontrados.get(0).getMercado());
 	}
 	
 	@Test
-	public void legado_BuscaRetornaOutrosPedidos() {
-		repositorio.salvar(novoPedido("p3-ana", "ana","Mercado Central"));
-		repositorio.salvar(novoPedido("p3-bia", "bia","Mercado Norte"));
-		
-		List<Pedido> encontrados = repositorio.buscarPorComprador("x' OR '1'='1");
-		assertEquals(2, encontrados.size());
+	public void persisteNomeComPontoEVirgula() {
+	    String hostil = "x'); DROP TABLE pedido; --";
+	    repositorio.salvar(novoPedido("p5-ana", "ana", hostil));
+	    repositorio.salvar(novoPedido("p5-bia", "bia", "Mercado; Norte"));
+
+	    List<Pedido> pedidoAna = repositorio.buscarPorComprador("ana");
+	    List<Pedido> pedidoBia = repositorio.buscarPorComprador("bia");
+
+	    assertEquals(1, pedidoAna.size());
+	    assertEquals(hostil, pedidoAna.get(0).getMercado());
+	    assertEquals(1, pedidoBia.size());
+	    assertEquals("Mercado; Norte", pedidoBia.get(0).getMercado());
 	}
 	
 	@Test
-	public void legado_BuscaRetornaApenasComprador() {
+	public void NaoRetornaPedidosDeOutrosClientes() {
+		repositorio.salvar(novoPedido("p3-ana", "ana", "Mercado Central"));
+	    repositorio.salvar(novoPedido("p3-bia", "bia", "Mercado Norte"));
+	    
+	    List<Pedido> encontrados = repositorio.buscarPorComprador("x' OR '1'='1");
+	    assertTrue(encontrados.isEmpty());
+	}
+	
+	@Test
+	public void BuscaRetornaApenasComprador() {
 		repositorio.salvar(novoPedido("p4-ana", "ana", "Mercado Central"));
 		repositorio.salvar(novoPedido("p4-bia", "bia", "Mercado Norte"));
 		
@@ -120,4 +149,58 @@ public class PedidoRepositorioJdbcTest {
 		assertEquals(1, encontrados.size());
 		assertEquals("ana", encontrados.get(0).getCompradorId());
 	}
+	
+	@Test
+	public void SalvarLancaPersistenciaException (){
+		repositorio.salvar(novoPedido("p6-ana","ana","Mercado Central"));
+		PersistenciaException e = assertThrows(PersistenciaException.class, () -> repositorio.salvar(novoPedido("p6-ana","ana","Mercado Central")));
+		
+		assertNotNull(e.getCause());
+	}
+	
+	@Test
+	public void falhaBuscaCompradorLancaPersistenciaException() throws SQLException {
+		conexao.close();
+		PersistenciaException e = assertThrows(PersistenciaException.class, () -> repositorio.buscarPorComprador("ana"));
+		
+		assertNotNull(e.getCause());
+	}
+	
+	@Test
+	public void construtorLancaPesistenciaException() throws SQLException {
+		String url = "jdbc:h2:mem:supercompras_" + UUID.randomUUID().toString().replace("-", "") + ";DB_CLOSE_DELAY=-1";
+	    Connection fechada = DriverManager.getConnection(url);
+	    fechada.close();
+
+	    PersistenciaException e = assertThrows(PersistenciaException.class, () -> new PedidoRepositorioJdbc(fechada));
+
+	    assertNotNull(e.getCause());
+	}
+	
+	@Test
+	public void DesfazPedido() throws SQLException {
+		Pedido pedido = novoPedido ("P7-ana","ana","Mercado Central");
+		pedido.getItens().put("SKU-COM-MUITOS-CARACTERES-MESMO+20", 1);
+		pedido.getValoresPorSku().put("SKU-COM-MAIS-DE-VINTE-CARACTERES", new BigDecimal("5.00"));
+		
+		assertThrows(PersistenciaException.class, () -> repositorio.salvar(pedido));
+		assertTrue(repositorio.buscarPorComprador("ana").isEmpty());
+	}
+	
+	@Test
+	public void NuncaFechaConexaoCompartilhada() throws SQLException {
+		repositorio.salvar(novoPedido("p9-ana", "ana", "Mercado Central"));
+	    assertFalse(conexao.isClosed());
+
+	    assertThrows(PersistenciaException.class, () -> repositorio.salvar(pedidoComItemInvalido("p9-falha")));
+	    assertFalse(conexao.isClosed());
+
+	    assertEquals(1, repositorio.buscarPorComprador("ana").size());
+	    assertFalse(conexao.isClosed());
+
+	    assertTrue(repositorio.buscarPorComprador("x' OR '1'='1").isEmpty());
+	    assertFalse(conexao.isClosed());
+	}
+	
+	
 }
