@@ -179,4 +179,64 @@ public class ReceberListaTest {
         assertRejeita("SKU nulo", "ana", skuNulo);
         assertRejeita("quantidade nula", "ana", quantidadeNula);
     }
+
+    // ---------- RN-02: uma lista por comprador, sem rastro, cópia defensiva ----------
+
+    @Test
+    public void rejeitaSegundaListaEMantemAPrimeira() {
+        sistema.receberLista("ana", Map.of("LEI-0001", 2));
+
+        assertThrows(EntradaInvalidaException.class,
+                () -> sistema.receberLista("ana", Map.of("ARR-0002", 5)));
+        assertEquals(Map.of("LEI-0001", 2), sistema.fecharRodada().getPedidos().get(0).getItens());
+    }
+
+    @Test
+    public void listaRejeitadaNaoOcupaOId() {
+        assertThrows(EntradaInvalidaException.class,
+                () -> sistema.receberLista("ana", Map.of("LEI-0001", 0)));
+        sistema.receberLista("ana", Map.of("LEI-0001", 2));
+
+        assertEquals(Map.of("LEI-0001", 2), sistema.fecharRodada().getPedidos().get(0).getItens());
+    }
+
+    // Cópia defensiva: o mapa continua nas mãos do chamador depois de receberLista.
+    @Test
+    public void alterarOMapaDepoisNaoMudaOPedido() {
+        Map<String, Integer> itens = new HashMap<>();
+        itens.put("LEI-0001", 2);
+
+        sistema.receberLista("ana", itens);
+        itens.put("LEI-0001", 50);
+        itens.put("ARR-0002", 1);
+
+        assertEquals(Map.of("LEI-0001", 2), sistema.fecharRodada().getPedidos().get(0).getItens());
+        assertEquals(Map.of("LEI-0001", 2), mercado.ultimoLote);
+    }
+
+    /** Mapa hostil: na primeira leitura mostra quantidade 1; em todas as seguintes, 1000. */
+    private static class MapaQueMudaEntreLeituras extends AbstractMap<String, Integer> {
+        private int leituras;
+
+        @Override
+        public Set<Entry<String, Integer>> entrySet() {
+            int quantidade = leituras++ == 0 ? 1 : 1000;
+            return Set.of(Map.entry("LEI-0001", quantidade));
+        }
+
+        @Override
+        public int size() {
+            return 1;
+        }
+    }
+
+    // TOCTOU: quem valida o original e depois copia guarda 1000. A defesa é ler o mapa uma única vez
+    // (a cópia, antes de qualquer outro uso, inclusive o log) e validar só a cópia.
+    @Test
+    public void mapaQueMudaEntreLeiturasGuardaOQueFoiValidado() {
+        sistema.receberLista("ana", new MapaQueMudaEntreLeituras());
+
+        assertEquals(Map.of("LEI-0001", 1), sistema.fecharRodada().getPedidos().get(0).getItens());
+        assertEquals(Map.of("LEI-0001", 1), mercado.ultimoLote);
+    }
 }
