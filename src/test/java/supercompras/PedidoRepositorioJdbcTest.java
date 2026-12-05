@@ -5,6 +5,7 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertFalse;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Proxy;
@@ -58,23 +59,13 @@ public class PedidoRepositorioJdbcTest {
 		return pedido;
 	}
 	
-	private Connection conexaoQueContaStatements(Connection real, AtomicInteger contador) {
-        return (Connection) Proxy.newProxyInstance(
-                Connection.class.getClassLoader(),
-                new Class<?>[] { Connection.class },
-                (proxy, metodo, args) -> {
-                    String nome = metodo.getName();
-                    if (nome.equals("createStatement") || nome.equals("prepareStatement")) {
-                        contador.incrementAndGet();
-                    }
-                    try {
-                        return metodo.invoke(real, args);
-                    } catch (InvocationTargetException e) {
-                        throw e.getCause();
-                    }
-                });
-    }
-
+	private static Pedido pedidoComItemInvalido(String id) {
+	    Pedido pedido = novoPedido(id, "ana", "Mercado Central");
+	    pedido.getItens().put("SKU-COM-MAIS-DE-VINTE-CARACTERES", 1);
+	    pedido.getValoresPorSku().put("SKU-COM-MAIS-DE-VINTE-CARACTERES", new BigDecimal("5.00"));
+	    return pedido;
+	}
+	
 	
 	@Test
 	public void salvaEBuscaPedidoComItens() {
@@ -195,4 +186,21 @@ public class PedidoRepositorioJdbcTest {
 		assertThrows(PersistenciaException.class, () -> repositorio.salvar(pedido));
 		assertTrue(repositorio.buscarPorComprador("ana").isEmpty());
 	}
+	
+	@Test
+	public void NuncaFechaConexaoCompartilhada() throws SQLException {
+		repositorio.salvar(novoPedido("p9-ana", "ana", "Mercado Central"));
+	    assertFalse(conexao.isClosed());
+
+	    assertThrows(PersistenciaException.class, () -> repositorio.salvar(pedidoComItemInvalido("p9-falha")));
+	    assertFalse(conexao.isClosed());
+
+	    assertEquals(1, repositorio.buscarPorComprador("ana").size());
+	    assertFalse(conexao.isClosed());
+
+	    assertTrue(repositorio.buscarPorComprador("x' OR '1'='1").isEmpty());
+	    assertFalse(conexao.isClosed());
+	}
+	
+	
 }
