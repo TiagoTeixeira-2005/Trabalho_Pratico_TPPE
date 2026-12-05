@@ -202,5 +202,24 @@ public class PedidoRepositorioJdbcTest {
 	    assertFalse(conexao.isClosed());
 	}
 	
-	
+	@Test
+	public void RestauraAutocommitOriginalAposSucesso() throws SQLException {
+	    for (boolean original : new boolean[] { true, false }) {
+	        conexao.setAutoCommit(original);
+	        repositorio.salvar(novoPedido("p8-ok-" + original, "ana", "Mercado Central"));
+
+	        assertEquals(original, conexao.getAutoCommit());
+	    }
+	}
+
+	@Test
+	public void RestauraAutocommitOriginalAposFalha() throws SQLException {
+	    for (boolean original : new boolean[] { true, false }) {
+	        conexao.setAutoCommit(original);
+
+	        assertThrows(PersistenciaException.class, () -> repositorio.salvar(pedidoComItemInvalido("p8-falha")));
+
+	        assertEquals(original, conexao.getAutoCommit());
+	    }
+	}
 }
