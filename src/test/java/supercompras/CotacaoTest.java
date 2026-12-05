@@ -65,11 +65,11 @@ public class CotacaoTest {
     @Test
     public void freteEntraNaEscolhaDoVencedor() {
         MercadoFalso freteGratis = new MercadoFalso("FreteGratis",
-                Map.of("ARROZ", new BigDecimal("5.10"), "FEIJAO", new BigDecimal("8.00")), "0.00", "P1");
+                Map.of("ARR-0001", new BigDecimal("5.10"), "FEI-0001", new BigDecimal("8.00")), "0.00", "P1");
         MercadoFalso freteCaro = new MercadoFalso("FreteCaro",
-                Map.of("ARROZ", new BigDecimal("5.00"), "FEIJAO", new BigDecimal("8.00")), "50.00", "P2");
+                Map.of("ARR-0001", new BigDecimal("5.00"), "FEI-0001", new BigDecimal("8.00")), "50.00", "P2");
         SistemaCompras sistema = new SistemaCompras(List.of(freteGratis, freteCaro), new RepositorioNulo());
-        sistema.receberLista("ana", Map.of("ARROZ", 2, "FEIJAO", 1));
+        sistema.receberLista("ana", Map.of("ARR-0001", 2, "FEI-0001", 1));
 
         ResultadoRodada resultado = sistema.fecharRodada();
 

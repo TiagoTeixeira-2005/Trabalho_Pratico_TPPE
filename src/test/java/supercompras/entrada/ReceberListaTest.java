@@ -127,4 +127,56 @@ public class ReceberListaTest {
         assertEquals(1, pedidos.size());
         assertEquals("bia", pedidos.get(0).getCompradorId());
     }
+
+    // ---------- RN-02: 1 a 20 itens, SKU [A-Z]{3}-[0-9]{4}, quantidade 1 a 999, sem nulos ----------
+
+    private static Map<String, Integer> listaComItens(int n, int quantidade) {
+        Map<String, Integer> itens = new HashMap<>();
+        for (int i = 1; i <= n; i++) {
+            itens.put(String.format("AAA-%04d", i), quantidade);
+        }
+        return itens;
+    }
+
+    @Test
+    public void aceitaListaNosLimites() {
+        sistema.receberLista("ana", Map.of("LEI-0001", 1));
+        sistema.receberLista("bia", listaComItens(20, 999));
+
+        assertEquals(2, sistema.fecharRodada().getPedidos().size());
+    }
+
+    @Test
+    public void rejeitaSkuForaDoFormato() {
+        assertRejeita("minúsculo", "ana", Map.of("lei-0001", 1));
+        assertRejeita("sem hífen", "ana", Map.of("LEI0001", 1));
+        assertRejeita("quebra de linha no fim", "ana", Map.of("LEI-0001\n", 1));
+        assertRejeita("dígitos árabe-índicos", "ana", Map.of("LEI-٠٠٠١", 1));
+    }
+
+    @Test
+    public void rejeitaQuantidadeForaDe1a999() {
+        assertRejeita("zero", "ana", Map.of("LEI-0001", 0));
+        assertRejeita("negativa", "ana", Map.of("LEI-0001", -3));
+        assertRejeita("1000", "ana", Map.of("LEI-0001", 1000));
+    }
+
+    @Test
+    public void rejeitaListaVaziaOuComMaisDe20Itens() {
+        assertRejeita("lista vazia", "ana", Map.of());
+        assertRejeita("21 itens", "ana", listaComItens(21, 1));
+    }
+
+    // Fail fast: o nulo é barrado já no receberLista, não vira NullPointerException no fecharRodada.
+    @Test
+    public void rejeitaNulosJaNoReceberLista() {
+        Map<String, Integer> skuNulo = new HashMap<>();
+        skuNulo.put(null, 1);
+        Map<String, Integer> quantidadeNula = new HashMap<>();
+        quantidadeNula.put("LEI-0001", null);
+
+        assertRejeita("mapa nulo", "ana", null);
+        assertRejeita("SKU nulo", "ana", skuNulo);
+        assertRejeita("quantidade nula", "ana", quantidadeNula);
+    }
 }
