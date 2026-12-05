@@ -59,7 +59,7 @@ public class PedidoRepositorioJdbc implements PedidoRepositorio {
             	psItem.executeUpdate();
             }
         } catch (SQLException e) {
-            e.printStackTrace();
+        	throw new PersistenciaException("Falha ao salvar pedido", e);
         }
     }
 
