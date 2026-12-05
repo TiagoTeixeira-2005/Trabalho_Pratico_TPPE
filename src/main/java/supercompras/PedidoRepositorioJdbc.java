@@ -78,7 +78,7 @@ public class PedidoRepositorioJdbc implements PedidoRepositorio {
 	            }
         	}
         } catch (SQLException e) {
-            e.printStackTrace();
+        	throw new PersistenciaException("Falha ao buscar pedidos do comprador", e);
         }
         return r;
     }
