@@ -65,6 +65,9 @@ public class PedidoRepositorioJdbc implements PedidoRepositorio {
 
     public List<Pedido> buscarPorComprador(String compradorId) {
         List<Pedido> r = new ArrayList<>();
+        if (!ValidadorEntrada.compradorValido(compradorId)) {
+            return r;
+        }
         try (PreparedStatement ps = c.prepareStatement(SELECTPEDIDO) ) {
             ps.setString(1, compradorId);
         	try(ResultSet rs = ps.executeQuery()){

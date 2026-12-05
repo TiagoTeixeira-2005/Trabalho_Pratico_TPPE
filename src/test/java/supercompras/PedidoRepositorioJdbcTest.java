@@ -123,6 +123,21 @@ public class PedidoRepositorioJdbcTest {
 	}
 	
 	@Test
+	public void persisteNomeComPontoEVirgula() {
+	    String hostil = "x'); DROP TABLE pedido; --";
+	    repositorio.salvar(novoPedido("p5-ana", "ana", hostil));
+	    repositorio.salvar(novoPedido("p5-bia", "bia", "Mercado; Norte"));
+
+	    List<Pedido> pedidoAna = repositorio.buscarPorComprador("ana");
+	    List<Pedido> pedidoBia = repositorio.buscarPorComprador("bia");
+
+	    assertEquals(1, pedidoAna.size());
+	    assertEquals(hostil, pedidoAna.get(0).getMercado());
+	    assertEquals(1, pedidoBia.size());
+	    assertEquals("Mercado; Norte", pedidoBia.get(0).getMercado());
+	}
+	
+	@Test
 	public void NaoRetornaPedidosDeOutrosClientes() {
 		repositorio.salvar(novoPedido("p3-ana", "ana", "Mercado Central"));
 	    repositorio.salvar(novoPedido("p3-bia", "bia", "Mercado Norte"));
@@ -132,7 +147,7 @@ public class PedidoRepositorioJdbcTest {
 	}
 	
 	@Test
-	public void legado_BuscaRetornaApenasComprador() {
+	public void BuscaRetornaApenasComprador() {
 		repositorio.salvar(novoPedido("p4-ana", "ana", "Mercado Central"));
 		repositorio.salvar(novoPedido("p4-bia", "bia", "Mercado Norte"));
 		
