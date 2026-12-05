@@ -3,6 +3,8 @@ package supercompras;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertNotNull;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Proxy;
@@ -10,6 +12,7 @@ import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
+
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -154,5 +157,13 @@ public class PedidoRepositorioJdbcTest {
 		List<Pedido> encontrados = repositorio.buscarPorComprador("ana");
 		assertEquals(1, encontrados.size());
 		assertEquals("ana", encontrados.get(0).getCompradorId());
+	}
+	
+	@Test
+	public void SalvarLancaPersistenciaException (){
+		repositorio.salvar(novoPedido("p6-ana","ana","Mercado Central"));
+		PersistenciaException e = assertThrows(PersistenciaException.class, () -> repositorio.salvar(novoPedido("p6-ana","ana","Mercado Central")));
+		
+		assertNotNull(e.getCause());
 	}
 }
