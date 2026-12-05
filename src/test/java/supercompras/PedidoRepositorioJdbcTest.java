@@ -123,12 +123,12 @@ public class PedidoRepositorioJdbcTest {
 	}
 	
 	@Test
-	public void legado_BuscaRetornaOutrosPedidos() {
-		repositorio.salvar(novoPedido("p3-ana", "ana","Mercado Central"));
-		repositorio.salvar(novoPedido("p3-bia", "bia","Mercado Norte"));
-		
-		List<Pedido> encontrados = repositorio.buscarPorComprador("x' OR '1'='1");
-		assertEquals(2, encontrados.size());
+	public void NaoRetornaPedidosDeOutrosClientes() {
+		repositorio.salvar(novoPedido("p3-ana", "ana", "Mercado Central"));
+	    repositorio.salvar(novoPedido("p3-bia", "bia", "Mercado Norte"));
+	    
+	    List<Pedido> encontrados = repositorio.buscarPorComprador("x' OR '1'='1");
+	    assertTrue(encontrados.isEmpty());
 	}
 	
 	@Test
