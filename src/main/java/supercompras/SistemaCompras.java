@@ -30,6 +30,9 @@ public class SistemaCompras {
 
     // fecha a rodada: cota, compra e divide
     public ResultadoRodada fecharRodada() {
+        if (listas.isEmpty()) {
+            throw new IllegalStateException("Não há listas pendentes para fechar a rodada");
+        }
         contador++;
         Lote lote = Lote.de(listas);
 
@@ -51,16 +54,14 @@ public class SistemaCompras {
 
         fracionar(resultado, vencedor, melhorPrecos, freteLote);
         listas.clear();
+        salvarPedidos(resultado);
+        resultado.pedidos.sort(Comparator.comparing(Pedido::getCompradorId,
+                Comparator.nullsLast(Comparator.naturalOrder())));
         return resultado;
     }
 
     private void fracionar(ResultadoRodada resultado, Mercado vencedor,
                            Map<String, BigDecimal> melhorPrecos, BigDecimal freteLote) {
-        if (listas.isEmpty()) {
-            resultado.totalLote = Dinheiro.deCentavos(0);
-            return;
-        }
-
         Map<String, Map<String, BigDecimal>> quantidadesPorSku = new HashMap<>();
         Map<String, Map<String, BigDecimal>> valoresPorComprador = new HashMap<>();
         listas.forEach((compradorId, itens) -> {
@@ -97,11 +98,28 @@ public class SistemaCompras {
 
             totalLote = totalLote.add(pedido.getTotal());
             resultado.pedidos.add(pedido);
-            repo.salvar(pedido);
         }
 
         resultado.totalLote = totalLote;
-        resultado.pedidos.sort(Comparator.comparing(Pedido::getCompradorId,
-                Comparator.nullsLast(Comparator.naturalOrder())));
+    }
+
+    private void salvarPedidos(ResultadoRodada resultado) {
+        PersistenciaException falhaPersistencia = null;
+        for (Pedido pedido : resultado.pedidos) {
+            try {
+                repo.salvar(pedido);
+            } catch (RuntimeException falha) {
+                if (falhaPersistencia == null) {
+                    falhaPersistencia = new PersistenciaException(
+                            "Falha ao salvar pedidos da compra " + resultado.getProtocolo()
+                                    + " no mercado " + resultado.getMercadoVencedor(), falha);
+                } else {
+                    falhaPersistencia.addSuppressed(falha);
+                }
+            }
+        }
+        if (falhaPersistencia != null) {
+            throw falhaPersistencia;
+        }
     }
 }
