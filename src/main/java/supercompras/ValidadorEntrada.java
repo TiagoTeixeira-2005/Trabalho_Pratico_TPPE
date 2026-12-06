@@ -3,12 +3,19 @@ package supercompras;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 /**
  * Barricada da entrada de {@link SistemaCompras#receberLista}: tudo o que vem do comprador passa por aqui
  * antes de ser guardado. Implementa a RN-01 (ID do comprador) e a RN-02 (conteúdo da lista).
  */
 final class ValidadorEntrada {
+
+    /** RN-01: 3 a 30 caracteres; o primeiro é letra minúscula ou dígito ASCII. */
+    private static final Pattern FORMATO_ID_COMPRADOR = Pattern.compile("[a-z0-9][a-z0-9_.-]{2,29}");
+
+    /** RN-02: três letras maiúsculas, hífen e quatro dígitos ASCII, como LEI-0001. */
+    private static final Pattern FORMATO_SKU = Pattern.compile("[A-Z]{3}-[0-9]{4}");
 
     private ValidadorEntrada() {
     }
@@ -20,7 +27,7 @@ final class ValidadorEntrada {
      * Fica separado de {@link #validarComprador} para a dupla D reutilizar em {@code buscarPorComprador}.
      */
     static boolean compradorValido(String compradorId) {
-        return compradorId != null && compradorId.matches("[a-z0-9][a-z0-9_.-]{2,29}");
+        return compradorId != null && FORMATO_ID_COMPRADOR.matcher(compradorId).matches();
     }
 
     /** Barricada da RN-01: lança {@link EntradaInvalidaException} se o ID for inválido. A mensagem não traz o ID. */
@@ -72,7 +79,7 @@ final class ValidadorEntrada {
     }
 
     private static boolean skuValido(String sku) {
-        return sku != null && sku.matches("[A-Z]{3}-[0-9]{4}");
+        return sku != null && FORMATO_SKU.matcher(sku).matches();
     }
 
     private static boolean quantidadeValida(Integer quantidade) {
