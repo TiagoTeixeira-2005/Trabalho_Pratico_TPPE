@@ -2,118 +2,132 @@ package supercompras;
 
 import java.math.BigDecimal;
 import java.util.*;
+import java.util.logging.Logger;
 
 /**
  * Compras coletivas de supermercado.
  * (código legado: funciona "na maioria dos casos")
  */
 public class SistemaCompras {
-    public List<Mercado> mercados;
-    public PedidoRepositorio repo;
-    public Map<String, Map<String, Integer>> listas = new LinkedHashMap<>();
-    static int contador = 0;
+    private static final Logger LOG = Logger.getLogger(SistemaCompras.class.getName());
+
+    private final List<Mercado> mercados;
+    private final PedidoRepositorio repo;
+    private final Map<String, Map<String, Integer>> listas = new LinkedHashMap<>();
+    private final AvaliadorCotacao avaliador = new AvaliadorCotacao();
 
     public SistemaCompras(List<Mercado> mercados, PedidoRepositorio repo) {
         this.mercados = mercados;
         this.repo = repo;
     }
 
-    // recebe a lista de um comprador
     public void receberLista(String compradorId, Map<String, Integer> itens) {
-        System.out.println("Recebendo lista de " + compradorId + " com itens " + itens);
-        if (itens == null) {
-            return;
+        try {
+            ValidadorEntrada.validarComprador(compradorId);
+            if (listas.containsKey(compradorId)) {
+                throw new EntradaInvalidaException("comprador já enviou uma lista nesta rodada");
+            }
+            Map<String, Integer> itensValidados = ValidadorEntrada.validarItens(itens);
+            listas.put(compradorId, itensValidados);
+            registrarRecebimento(compradorId, itensValidados);
+        } catch (EntradaInvalidaException rejeicao) {
+            registrarRejeicao(rejeicao);
+            throw rejeicao;
         }
-        listas.put(compradorId, itens);
+    }
+
+    /** Só chega aqui o que passou pela barricada; o detalhe fica em FINE, fora da saída padrão do console. */
+    private void registrarRecebimento(String compradorId, Map<String, Integer> itens) {
+        LOG.fine(() -> "Lista recebida de " + LogSeguro.sanitizar(compradorId) + " com " + itens.size() + " itens");
+    }
+
+    /** A mensagem da rejeição é sempre um texto fixo nosso, nunca a entrada bruta do comprador. */
+    private void registrarRejeicao(EntradaInvalidaException rejeicao) {
+        LOG.warning("Lista rejeitada: " + rejeicao.getMessage());
     }
 
     // fecha a rodada: cota, compra e divide
     public ResultadoRodada fecharRodada() {
-        contador++;
-        // junta todas as listas
-        Map<String, Integer> lote = new TreeMap<>();
-        for (String c : listas.keySet()) {
-            Map<String, Integer> l = listas.get(c);
-            for (String sku : l.keySet()) {
-                if (lote.containsKey(sku)) {
-                    lote.put(sku, lote.get(sku) + l.get(sku));
-                } else {
-                    lote.put(sku, l.get(sku));
-                }
-            }
+        if (listas.isEmpty()) {
+            throw new IllegalStateException("Não há listas pendentes para fechar a rodada");
         }
-        // pede cotacao pra todo mundo
-        Mercado vencedor = null;
-        double melhorTotal = 999999999;
-        Map<String, BigDecimal> melhorPrecos = null;
-        for (Mercado m : mercados) {
-            double total = 0;
-            Map<String, BigDecimal> precos = null;
-            try {
-                precos = m.cotarPrecosUnitarios(lote);
-                for (String sku : lote.keySet()) {
-                    BigDecimal p = precos.get(sku);
-                    if (p == null) {
-                        total += 0;
-                    } else {
-                        total += p.doubleValue() * lote.get(sku);
-                    }
-                }
-                // frete a gente soma depois
-            } catch (Throwable t) {
-                System.out.println("erro no mercado " + m.nome());
-                continue;
-            }
-            if (total < melhorTotal) {
-                melhorTotal = total;
-                vencedor = m;
-                melhorPrecos = precos;
-            }
-        }
-        // compra
-        String protocolo = null;
-        try {
-            protocolo = vencedor.comprar(lote, melhorPrecos);
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
-        ResultadoRodada r = new ResultadoRodada();
-        r.mercadoVencedor = vencedor.nome();
-        r.protocolo = protocolo;
-        BigDecimal freteLote = null;
-        try {
-            freteLote = vencedor.frete(lote);
-        } catch (Exception e) {
-        }
-        double totalLote = 0;
-        // divide entre os compradores
-        for (String c : listas.keySet()) {
-            Map<String, Integer> l = listas.get(c);
-            Pedido p = new Pedido();
-            p.setId(protocolo + "-" + c);
-            p.setCompradorId(c);
-            p.setMercado(vencedor.nome());
-            p.setProtocolo(protocolo);
-            p.setItens(l);
-            double sub = 0;
-            Map<String, BigDecimal> valores = new HashMap<>();
-            for (String sku : l.keySet()) {
-                double v = melhorPrecos.get(sku).doubleValue() * l.get(sku);
-                v = Math.round(v * 100) / 100.0;
-                valores.put(sku, BigDecimal.valueOf(v));
-                sub += v;
-            }
-            p.setValoresPorSku(valores);
-            p.setSubtotal(BigDecimal.valueOf(sub));
-            double f = freteLote.doubleValue() / listas.size();
-            p.setFrete(BigDecimal.valueOf(Math.round(f * 100) / 100.0));
-            p.setTotal(BigDecimal.valueOf(Math.round((sub + f) * 100) / 100.0));
-            totalLote += sub + f;
-            r.pedidos.add(p);
-            repo.salvar(p);
-        }
-        r.totalLote = BigDecimal.valueOf(Math.round(totalLote * 100) / 100.0);
+        Lote lote = Lote.de(listas);
+
+        List<CotacaoValida> cotacoes = avaliador.avaliar(mercados, lote);
+        CompraConfirmada compra = new ProcessadorCompra().comprar(cotacoes, lote);
+        CotacaoValida cotacao = compra.cotacao();
+
+        ResultadoRodada resultado = new ResultadoRodada();
+        resultado.mercadoVencedor = cotacao.nome();
+        resultado.protocolo = compra.protocolo();
+
+        fracionar(resultado, cotacao);
         listas.clear();
-        return r;
+        resultado.pedidos.sort(Comparator.comparing(Pedido::getCompradorId,
+                Comparator.nullsLast(Comparator.naturalOrder())));
+        salvarPedidos(resultado);
+        return resultado;
+    }
+
+    private void fracionar(ResultadoRodada resultado, CotacaoValida cotacao) {
+        Map<String, Map<String, BigDecimal>> quantidadesPorSku = new HashMap<>();
+        Map<String, Map<String, BigDecimal>> valoresPorComprador = new HashMap<>();
+        listas.forEach((compradorId, itens) -> {
+            valoresPorComprador.put(compradorId, new HashMap<>());
+            itens.forEach((sku, quantidade) -> quantidadesPorSku
+                    .computeIfAbsent(sku, chave -> new HashMap<>())
+                    .put(compradorId, BigDecimal.valueOf(quantidade)));
+        });
+        quantidadesPorSku.forEach((sku, quantidades) -> {
+            BigDecimal quantidadeLote = quantidades.values().stream().reduce(BigDecimal.ZERO, BigDecimal::add);
+            BigDecimal valorLinha = Dinheiro.arredondar(cotacao.precos().get(sku).multiply(quantidadeLote));
+            RepartidorMaiorResto.repartir(valorLinha, quantidades).forEach((compradorId, valor) ->
+                    valoresPorComprador.get(compradorId).put(sku, valor));
+        });
+
+        Map<String, BigDecimal> subtotais = new HashMap<>();
+        valoresPorComprador.forEach((compradorId, valores) -> subtotais.put(compradorId,
+                valores.values().stream().reduce(Dinheiro.deCentavos(0), BigDecimal::add)));
+        Map<String, BigDecimal> fretes = RepartidorMaiorResto.repartir(Dinheiro.arredondar(cotacao.frete()), subtotais);
+
+        String protocolo = resultado.getProtocolo();
+        BigDecimal totalLote = Dinheiro.deCentavos(0);
+        for (String compradorId : listas.keySet()) {
+            Pedido pedido = new Pedido();
+            pedido.setId(protocolo + "-" + compradorId);
+            pedido.setCompradorId(compradorId);
+            pedido.setMercado(cotacao.nome());
+            pedido.setProtocolo(protocolo);
+            pedido.setItens(listas.get(compradorId));
+            pedido.setValoresPorSku(valoresPorComprador.get(compradorId));
+            pedido.setSubtotal(subtotais.get(compradorId));
+            pedido.setFrete(fretes.get(compradorId));
+            pedido.setTotal(pedido.getSubtotal().add(pedido.getFrete()));
+
+            totalLote = totalLote.add(pedido.getTotal());
+            resultado.pedidos.add(pedido);
+        }
+
+        resultado.totalLote = totalLote;
+    }
+
+    private void salvarPedidos(ResultadoRodada resultado) {
+        PersistenciaException falhaPersistencia = null;
+        for (Pedido pedido : resultado.pedidos) {
+            try {
+                repo.salvar(pedido);
+            } catch (RuntimeException falha) {
+                if (falhaPersistencia == null) {
+                    falhaPersistencia = new PersistenciaException(
+                            "Falha ao salvar pedidos da compra " + resultado.getProtocolo()
+                                    + " no mercado " + resultado.getMercadoVencedor(), falha);
+                } else {
+                    falhaPersistencia.addSuppressed(falha);
+                }
+            }
+        }
+        if (falhaPersistencia != null) {
+            throw falhaPersistencia;
+        }
     }
 }
