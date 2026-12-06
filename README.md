@@ -46,6 +46,10 @@ _Em até 10 linhas: antes (o legado) e depois (suas classes e responsabilidades)
 | 14 | Exceção engolida | `SistemaCompras.fecharRodada`: linhas 63-66 (`catch (Throwable t)` na cotação só imprime e passa para o próximo mercado), 77-79 (`e.printStackTrace()` na compra) e 86-87 (`catch` vazio no frete). A falha da compra vira `protocolo = null` e o erro só aparece depois | Lançar as exceções do contrato (`CompraNaoRealizadaException`) via TDD da RN-08 | `CaracterizacaoCotacaoTest`:<br>`excecaoEErrorDoMercadoSaoEngolidos`<br>`CaracterizacaoCompraTest`:<br>`legado_compraFalha_geraProtocoloNullEPedidoNullAna`<br>`legado_compraLancaRuntimeException_tambemViraProtocoloNull`<br>`CaracterizacaoListaComprasTest`:<br>`legadoAceitaQuantidadeNulaEQuebraSoNoFecharRodada` (passa pelo `printStackTrace`) | |
 | 15 | Nomes não informativos (*Mysterious Name*) | `SistemaCompras.fecharRodada`, linhas 35-43 e 90-113 (`c`, `l`, `p`, `m`, `r`, `f`, `v`, `sub`) | Renomear Variável | `CaracterizacaoIdCompradorTest`<br>`CaracterizacaoListaDuplicadaEAliasingTest`<br>`CaracterizacaoListaComprasTest`<br>(todos passam por `fecharRodada`) | `13779fe` |
 | 16 | Textos mágicos (*Magic Literal*) | Aparece durante a Fase 3: as expressões regulares do ID (`[a-z0-9][a-z0-9_.-]{2,29}`) e do SKU (`[A-Z]{3}-[0-9]{4}`) nascem como literais dentro de `ValidadorEntrada` | Introduzir Constante (passo "refatora" do ciclo de TDD, depois do verde) | Testes da RN-01 e da RN-02 (Fase 3) | |
+| 17 | Campo exposto | `PedidoRepositorioJdbc`: campo `Connection c` visível no pacote | Encapsular Campo (`private final`) | `PedidoRepositorioJdbcTest`  `legado_salvaEBuscaPedidoComItens`, `legado_BuscaRetornaApenasComprador` | `36dd5b5` |
+| 18 | Método Longo (*Long Method*) | `PedidoRepositorioJdbc.buscarPorComprador()`: consulta, mapeamento do `Pedido` e carga dos itens no mesmo método | Extrair Método → `mapearPedido(ResultSet)` e `carregarItens(Pedido)` | `PedidoRepositorioJdbcTest`  `legado_salvaEBuscaPedidoComItens`, `legado_BuscaRetornaApenasComprador` | `36dd5b5`<br>`bab7ea4` |
+| 19 | Textos mágicos (*Magic Literal*) | `PedidoRepositorioJdbc`: SQL escrito inline no construtor, em `salvar()` e na busca | Introduzir Constante (SQL) | `PedidoRepositorioJdbcTest` `legado_salvaEBuscaPedidoComItens`, `legado_BuscaRetornaApenasComprador` | `6075921` |
+| 20 | Vazamento de recursos | `PedidoRepositorioJdbc`: `Statement` e `ResultSet` nunca fechados | Introduzir `try-with-resources` | `PedidoRepositorioJdbcTest` `legado_salvaEBuscaPedidoComItens`, `legado_BuscaRetornaApenasComprador` | `2cdcbda` |
 
 ## 3. TDD: regra por regra
 
@@ -61,8 +65,8 @@ _Em até 10 linhas: antes (o legado) e depois (suas classes e responsabilidades)
 | RN-08 | `ProcessadorCompraTest`<br>`FecharRodadaCompraTest`<br>`CaracterizacaoCompraTest` |`51c5a58`<br>`4388227`<br>`f62bd4f` | `6e4f41c`<br>`5558214`<br>`5d41b77` | |
 | RN-09 | | | | |
 | RN-10 | | | | |
-| RN-11 | | | | |
-| RN-12 | | | | |
+| RN-11 | `persisteNomeComApostrofo`<br>`NaoRetornaPedidosDeOutrosClientes`<br>`persisteNomeComPontoEVirgula` | `9401d72`<br>`a5c19b2` | `887ab52`<br>`5668ab9`<br>`99507b1` | |
+| RN-12 | `SalvarLancaPersistenciaException`<br>`falhaBuscaCompradorLancaPersistenciaException`<br>`construtorLancaPesistenciaException`<br>`DesfazPedido`<br>`RestauraAutocommitOriginalAposSucesso`<br>`RestauraAutocommitOriginalAposFalha`<br>`NuncaFechaConexaoCompartilhada` | `d7d0f64`<br>`c9c21c4`<br>`fb820bd`<br>`0347ac6`<br>`8fe2f5b`<br>`8fe2f5b`<br>`7f84a31`  | `7ee08bf`<br>`5a56640`<br>`33f8d49`<br>`df98970`<br>`2555c39`<br>`2555c39`| |
 
 **(\*) Desvio no ciclo da dupla B (RN-05 e RN-06).** O commit `6d0768c` ("feat: RN-06 desempate pelo menor nome") implementou de uma vez o total da RN-05 (frete, `BigDecimal`, arredondamento por linha) e o desempate da RN-06. Para a RN-05 o vermelho já existia (`cf59429`). Para a RN-06 o `test:` (`71c9a19`) foi escrito antes, mas entrou na `dev` só depois do `feat:` (PR #28). Por isso os testes da RN-06 passaram de primeira na `dev`: eles servem como teste de proteção, e não como especificação. O histórico já publicado não foi reescrito.
 
@@ -72,14 +76,13 @@ _Em até 10 linhas: antes (o legado) e depois (suas classes e responsabilidades)
 
 | Técnica defensiva | Onde foi aplicada | Problema que evita | Teste que ataca a defesa | Custo / efeito colateral |
 |---|---|---|---|---|
-| Barricada | | | | |
+| Barricada |`PedidoRepositorioJdbc.buscarPorComprador()`, valida o id com `ValidadorEntrada` antes de consultar | Id hostil chegando ao banco | `IdDeCompradorForaDoFormatoNaoConsultaOBanco` | Uma validação por busca |
 | Fail fast / pré-condição | `ProcessadorCompra`, lança `SemCotacaoValidaException` quando não há cotações | `NullPointerException` longe da origem | `semCotacoes_lancaSemCotacaoValidaException` | Nenhum |
 | Exceção com contexto | `CompraNaoRealizadaException`, preserva as falhas como *suppressed* | Perder a causa de cada falha | `todasAsComprasFalham_preservaAsCausasComoSuprimidas` | Memória por falha |
-| Exceção com contexto | | | | |
 | Cópia defensiva / imutabilidade | `Lote.de` entrega o lote aos mercados como mapa imutável (RN-03). `AvaliadorCotacao.copiarPrecosDoLote` guarda uma cópia imediata e imutável dos preços, só dos SKUs do lote (RN-04) | Mercado hostil que altera o lote recebido ou muda os preços depois de cotar | `CotacaoTest.loteEntregueAoMercadoEhImutavel`, `alterarMapaDePrecosDepoisDeDevolverNaoMudaTotalDaCotacao` | Uma cópia dos preços por mercado |
 | Validação de dado externo | `AvaliadorCotacao.cotacaoValida` e o `catch (MercadoIndisponivelException \| RuntimeException)` do `avaliar`: nome nulo ou em branco, SKU sem preço, preço < 0,01, frete nulo ou negativo, exceção na cotação ou `nome()` que lança desqualificam só aquele mercado (RN-04) | Mercado sem o item vencendo com custo zero, ou um mercado ruim derrubando a rodada inteira | `CotacaoTest.mercadoSemSkuDoLoteFicaForaDaLista`, `precoMenorQueUmCentavoFazMercadoFicarForaDaLista`, `freteNegativoFazMercadoFicarForaDaLista`, `nomeQueLancaExcecaoSoDesqualificaOMercado`, `chaveExtraNulaEhIgnorada` | Um único dado ruim descarta o mercado inteiro |
-| `try-with-resources` | | | | |
-| Consulta parametrizada | | | | |
+| `try-with-resources` | `PedidoRepositorioJdbc`, construtor, `gravar()`, `buscarPorComprador()` e `carregarItens()` | `Statement` e `ResultSet` vazados | `FechaTodosOsRecursosJdbcEmSucessoEEmFalha` | Nenhum |
+| Consulta parametrizada |`PedidoRepositorioJdbc.salvar()`, `buscarPorComprador()` e `carregarItens()` | Injeção de SQL, apóstrofo e `;` no dado | `persisteNomeComApostrofo`, `persisteNomeComPontoEVirgula`, `NaoRetornaPedidosDeOutrosClientes` | Nenhum |
 | Log seguro | `LogSeguro`, com registro `WARNING` de mensagem fixa, sem nome do mercado ou dados externos | *Log injection* e falsificação de linhas no log | `compraRecusada_registraWarningDeUmaLinhaSemONomeDoMercado`, `mensagemDeExcecaoComQuebraDeLinha_naoVazaParaOLog` | Menos detalhes no log |
 
 ## 5. Onde NÃO aplicamos defesa (e por quê)

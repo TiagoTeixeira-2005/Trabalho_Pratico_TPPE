@@ -56,7 +56,7 @@ public class PedidoRepositorioJdbc implements PedidoRepositorio {
         		
         		c.rollback();
         	} catch (SQLException ex) {
-        		e.addSuppressed(ex);
+        		falha.addSuppressed(ex);
         	}
     	}finally {
     		try {

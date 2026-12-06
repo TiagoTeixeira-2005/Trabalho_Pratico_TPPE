@@ -13,13 +13,15 @@ import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.Statement;
 
+import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.After;
 import org.junit.Before;
@@ -69,7 +71,37 @@ public class PedidoRepositorioJdbcTest {
 		pedido.setValoresPorSku(valores);
 	    return pedido;
 	}
-	
+
+	private Object rastreado(Object real, Class<?> tipo, List<boolean[]> recursos, boolean registrar) {
+	    boolean[] fechado = new boolean[1];
+	    if (registrar) {
+	        recursos.add(fechado);
+	    }
+	    return Proxy.newProxyInstance(
+	            tipo.getClassLoader(),
+	            new Class<?>[] { tipo },
+	            (proxy, metodo, args) -> {
+	                if (metodo.getName().equals("close")) {
+	                    fechado[0] = true;
+	                }
+	                Object resultado;
+	                try {
+	                    resultado = metodo.invoke(real, args);
+	                } catch (InvocationTargetException e) {
+	                    throw e.getCause();
+	                }
+	                if (resultado instanceof PreparedStatement) {
+	                    return rastreado(resultado, PreparedStatement.class, recursos, true);
+	                }
+	                if (resultado instanceof Statement) {
+	                    return rastreado(resultado, Statement.class, recursos, true);
+	                }
+	                if (resultado instanceof ResultSet) {
+	                    return rastreado(resultado, ResultSet.class, recursos, true);
+	                }
+	                return resultado;
+	            });
+	}
 	
 	@Test
 	public void salvaEBuscaPedidoComItens() {
@@ -228,6 +260,23 @@ public class PedidoRepositorioJdbcTest {
 	        assertThrows(PersistenciaException.class, () -> repositorio.salvar(pedidoComItemInvalido("p8-falha")));
 
 	        assertEquals(original, conexao.getAutoCommit());
+	    }
+	}
+	
+	@Test
+	public void fechaTodosOsRecursosJdbcEmSucessoEEmFalha() {
+	    List<boolean[]> recursos = new ArrayList<>();
+	    PedidoRepositorioJdbc repo = new PedidoRepositorioJdbc(
+	            (Connection) rastreado(conexao, Connection.class, recursos, false));
+
+	    repo.salvar(novoPedido("p10-ana", "ana", "Mercado Central"));
+	    assertThrows(PersistenciaException.class,
+	            () -> repo.salvar(pedidoComItemInvalido("p10-falha")));
+	    assertEquals(1, repo.buscarPorComprador("ana").size());
+
+	    assertFalse(recursos.isEmpty());
+	    for (boolean[] fechado : recursos) {
+	        assertTrue(fechado[0]);
 	    }
 	}
 }
