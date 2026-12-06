@@ -8,6 +8,8 @@ import java.sql.PreparedStatement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.math.BigDecimal;
+import java.util.TreeMap;
 
 
 public class PedidoRepositorioJdbc implements PedidoRepositorio {
@@ -39,37 +41,64 @@ public class PedidoRepositorioJdbc implements PedidoRepositorio {
     }
 
     public void salvar(Pedido p) {
-        try (PreparedStatement psPedido = c.prepareStatement(INSERTPEDIDO);
-    		PreparedStatement psItem = c.prepareStatement(INSERTITEM)){
-            	
-        		c.setAutoCommit(false);
-        		psPedido.setString(1, p.getId());
-        		psPedido.setString(2, p.getCompradorId());
-        		psPedido.setString(3, p.getMercado());
-        		psPedido.setString(4, p.getProtocolo());
-        		psPedido.setBigDecimal(5, p.getSubtotal());
-        		psPedido.setBigDecimal(6, p.getFrete());
-        		psPedido.setBigDecimal(7, p.getTotal());
-        		psPedido.executeUpdate();
-            for (Map.Entry<String, Integer> e : p.getItens().entrySet()) {
-                
-            	psItem.setString(1, p.getId());
-            	psItem.setString(2, e.getKey());
-            	psItem.setInt(3, e.getValue());
-            	psItem.setBigDecimal(4, p.getValoresPorSku().get(e.getKey()));
-            	psItem.executeUpdate();
-            }
+    	boolean autoCommitOriginal = true;
+    	PersistenciaException falha = null;
+    	try {
+    		
+    		autoCommitOriginal = c.getAutoCommit();
+    		c.setAutoCommit(false);
+    		gravar(p);
             c.commit();
         } catch (SQLException e) {
+        	
+        	falha = new PersistenciaException("Falha ao salvar pedido", e);
         	try {
         		
         		c.rollback();
         	} catch (SQLException ex) {
         		e.addSuppressed(ex);
         	}
-        	throw new PersistenciaException("Falha ao salvar pedido", e);
+    	}finally {
+    		try {
+    			
+    			c.setAutoCommit(autoCommitOriginal);
+    		}catch (SQLException e) {
+    			
+    			if(falha == null) {
+    				falha = new PersistenciaException("Falha ao restaurar o autocommit", e);
+    			}else {
+    				falha.addSuppressed(e);
+    			}
+    		}
+    	}
+    	if (falha != null) {
+            throw falha;
         }
     }
+	
+	private void gravar (Pedido p) throws SQLException{
+		try (PreparedStatement psPedido = c.prepareStatement(INSERTPEDIDO);
+	    		PreparedStatement psItem = c.prepareStatement(INSERTITEM)){
+	            	
+	        		c.setAutoCommit(false);
+	        		psPedido.setString(1, p.getId());
+	        		psPedido.setString(2, p.getCompradorId());
+	        		psPedido.setString(3, p.getMercado());
+	        		psPedido.setString(4, p.getProtocolo());
+	        		psPedido.setBigDecimal(5, p.getSubtotal());
+	        		psPedido.setBigDecimal(6, p.getFrete());
+	        		psPedido.setBigDecimal(7, p.getTotal());
+	        		psPedido.executeUpdate();
+	            for (Map.Entry<String, Integer> e : p.getItens().entrySet()) {
+	                
+	            	psItem.setString(1, p.getId());
+	            	psItem.setString(2, e.getKey());
+	            	psItem.setInt(3, e.getValue());
+	            	psItem.setBigDecimal(4, p.getValoresPorSku().get(e.getKey()));
+	            	psItem.executeUpdate();
+	            }
+		}
+	}
 
     public List<Pedido> buscarPorComprador(String compradorId) {
         List<Pedido> r = new ArrayList<>();
@@ -95,10 +124,14 @@ public class PedidoRepositorioJdbc implements PedidoRepositorio {
 		try(PreparedStatement ps = c.prepareStatement(SELECTITENS)){
 			ps.setString(1, p.getId());
 			try(ResultSet ri = ps.executeQuery()){
+				Map<String, Integer> itens = new TreeMap<>();
+				Map<String, BigDecimal> valores = new TreeMap<>();
 				while (ri.next()) {
-				    p.getItens().put(ri.getString("sku"), ri.getInt("quantidade"));
-				    p.getValoresPorSku().put(ri.getString("sku"), ri.getBigDecimal("valor"));
+					itens.put(ri.getString("sku"), ri.getInt("quantidade"));
+					valores.put(ri.getString("sku"), ri.getBigDecimal("valor"));
 				}
+				p.setItens(itens);
+				p.setValoresPorSku(valores);
 			}
 		}
 	}
