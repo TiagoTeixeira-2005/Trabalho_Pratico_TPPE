@@ -5,8 +5,11 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.logging.Logger;
 
 final class AvaliadorCotacao {
+
+    private static final Logger LOG = Logger.getLogger(AvaliadorCotacao.class.getName());
 
     private static final BigDecimal PRECO_MINIMO = new BigDecimal("0.01");
 
@@ -52,6 +55,6 @@ final class AvaliadorCotacao {
     }
 
     private void registrarFalhaNaCotacao(Mercado mercado) {
-        System.out.println("erro no mercado " + mercado.nome());
+        LOG.warning("Falha na cotação do mercado " + LogSeguro.sanitizar(mercado.nome()));
     }
 }

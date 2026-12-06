@@ -1,18 +1,19 @@
 package supercompras;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.*;
+import java.util.logging.Logger;
 
 /**
  * Compras coletivas de supermercado.
  * (código legado: funciona "na maioria dos casos")
  */
 public class SistemaCompras {
+    private static final Logger LOG = Logger.getLogger(SistemaCompras.class.getName());
+
     private final List<Mercado> mercados;
     private final PedidoRepositorio repo;
     private final Map<String, Map<String, Integer>> listas = new LinkedHashMap<>();
-    static int contador = 0;
     private final AvaliadorCotacao avaliador = new AvaliadorCotacao();
 
     public SistemaCompras(List<Mercado> mercados, PedidoRepositorio repo) {
@@ -20,84 +21,113 @@ public class SistemaCompras {
         this.repo = repo;
     }
 
-    // recebe a lista de um comprador
     public void receberLista(String compradorId, Map<String, Integer> itens) {
-        System.out.println("Recebendo lista de " + compradorId + " com itens " + itens);
-        if (itens == null) {
-            return;
+        try {
+            ValidadorEntrada.validarComprador(compradorId);
+            if (listas.containsKey(compradorId)) {
+                throw new EntradaInvalidaException("comprador já enviou uma lista nesta rodada");
+            }
+            Map<String, Integer> itensValidados = ValidadorEntrada.validarItens(itens);
+            listas.put(compradorId, itensValidados);
+            registrarRecebimento(compradorId, itensValidados);
+        } catch (EntradaInvalidaException rejeicao) {
+            registrarRejeicao(rejeicao);
+            throw rejeicao;
         }
-        listas.put(compradorId, itens);
+    }
+
+    /** Só chega aqui o que passou pela barricada; o detalhe fica em FINE, fora da saída padrão do console. */
+    private void registrarRecebimento(String compradorId, Map<String, Integer> itens) {
+        LOG.fine(() -> "Lista recebida de " + LogSeguro.sanitizar(compradorId) + " com " + itens.size() + " itens");
+    }
+
+    /** A mensagem da rejeição é sempre um texto fixo nosso, nunca a entrada bruta do comprador. */
+    private void registrarRejeicao(EntradaInvalidaException rejeicao) {
+        LOG.warning("Lista rejeitada: " + rejeicao.getMessage());
     }
 
     // fecha a rodada: cota, compra e divide
     public ResultadoRodada fecharRodada() {
-        contador++;
+        if (listas.isEmpty()) {
+            throw new IllegalStateException("Não há listas pendentes para fechar a rodada");
+        }
         Lote lote = Lote.de(listas);
 
-        Mercado vencedor = null;
-        Map<String, BigDecimal> melhorPrecos = null;
         List<CotacaoValida> cotacoes = avaliador.avaliar(mercados, lote);
-        if (!cotacoes.isEmpty()) {
-            vencedor = cotacoes.get(0).mercado();
-            melhorPrecos = cotacoes.get(0).precos();
-        }
-
-        String protocolo = new ProcessadorCompra().comprar(vencedor, lote.itens(), melhorPrecos);
+        CompraConfirmada compra = new ProcessadorCompra().comprar(cotacoes, lote);
+        CotacaoValida cotacao = compra.cotacao();
 
         ResultadoRodada resultado = new ResultadoRodada();
-        resultado.mercadoVencedor = vencedor.nome();
-        resultado.protocolo = protocolo;
+        resultado.mercadoVencedor = cotacao.nome();
+        resultado.protocolo = compra.protocolo();
 
-        BigDecimal freteLote = null;
-        try {
-            freteLote = vencedor.frete(lote.itens());
-        } catch (Exception e) {
-        }
-
-        fracionar(resultado, vencedor, melhorPrecos, freteLote);
+        fracionar(resultado, cotacao);
         listas.clear();
+        resultado.pedidos.sort(Comparator.comparing(Pedido::getCompradorId,
+                Comparator.nullsLast(Comparator.naturalOrder())));
+        salvarPedidos(resultado);
         return resultado;
     }
 
-    private void fracionar(ResultadoRodada resultado, Mercado vencedor,
-                           Map<String, BigDecimal> melhorPrecos, BigDecimal freteLote) {
+    private void fracionar(ResultadoRodada resultado, CotacaoValida cotacao) {
+        Map<String, Map<String, BigDecimal>> quantidadesPorSku = new HashMap<>();
+        Map<String, Map<String, BigDecimal>> valoresPorComprador = new HashMap<>();
+        listas.forEach((compradorId, itens) -> {
+            valoresPorComprador.put(compradorId, new HashMap<>());
+            itens.forEach((sku, quantidade) -> quantidadesPorSku
+                    .computeIfAbsent(sku, chave -> new HashMap<>())
+                    .put(compradorId, BigDecimal.valueOf(quantidade)));
+        });
+        quantidadesPorSku.forEach((sku, quantidades) -> {
+            BigDecimal quantidadeLote = quantidades.values().stream().reduce(BigDecimal.ZERO, BigDecimal::add);
+            BigDecimal valorLinha = Dinheiro.arredondar(cotacao.precos().get(sku).multiply(quantidadeLote));
+            RepartidorMaiorResto.repartir(valorLinha, quantidades).forEach((compradorId, valor) ->
+                    valoresPorComprador.get(compradorId).put(sku, valor));
+        });
+
+        Map<String, BigDecimal> subtotais = new HashMap<>();
+        valoresPorComprador.forEach((compradorId, valores) -> subtotais.put(compradorId,
+                valores.values().stream().reduce(Dinheiro.deCentavos(0), BigDecimal::add)));
+        Map<String, BigDecimal> fretes = RepartidorMaiorResto.repartir(Dinheiro.arredondar(cotacao.frete()), subtotais);
+
         String protocolo = resultado.getProtocolo();
-        double totalLote = 0;
+        BigDecimal totalLote = Dinheiro.deCentavos(0);
         for (String compradorId : listas.keySet()) {
-            Map<String, Integer> itensComprador = listas.get(compradorId);
             Pedido pedido = new Pedido();
             pedido.setId(protocolo + "-" + compradorId);
             pedido.setCompradorId(compradorId);
-            pedido.setMercado(vencedor.nome());
+            pedido.setMercado(cotacao.nome());
             pedido.setProtocolo(protocolo);
-            pedido.setItens(itensComprador);
+            pedido.setItens(listas.get(compradorId));
+            pedido.setValoresPorSku(valoresPorComprador.get(compradorId));
+            pedido.setSubtotal(subtotais.get(compradorId));
+            pedido.setFrete(fretes.get(compradorId));
+            pedido.setTotal(pedido.getSubtotal().add(pedido.getFrete()));
 
-            double subtotal = 0;
-            Map<String, BigDecimal> valoresPorSku = new HashMap<>();
-            for (String sku : itensComprador.keySet()) {
-                double valorSku = melhorPrecos.get(sku).doubleValue() * itensComprador.get(sku);
-                long centavosSku = Math.round(valorSku * 100);
-                valoresPorSku.put(sku, Dinheiro.deCentavos(centavosSku));
-                subtotal += centavosSku / 100.0;
-            }
-            pedido.setValoresPorSku(valoresPorSku);
-            pedido.setSubtotal(BigDecimal.valueOf(subtotal).setScale(2, RoundingMode.HALF_EVEN));
-
-            double freteComprador = freteLote.doubleValue() / listas.size();
-            pedido.setFrete(arredondarParaDuasCasas(freteComprador));
-            pedido.setTotal(arredondarParaDuasCasas(subtotal + freteComprador));
-
-            totalLote += subtotal + freteComprador;
+            totalLote = totalLote.add(pedido.getTotal());
             resultado.pedidos.add(pedido);
-            repo.salvar(pedido);
         }
 
-        resultado.totalLote = arredondarParaDuasCasas(totalLote);
-        resultado.pedidos.sort(Comparator.comparing(Pedido::getCompradorId,
-                Comparator.nullsLast(Comparator.naturalOrder())));
+        resultado.totalLote = totalLote;
     }
 
-    private static BigDecimal arredondarParaDuasCasas(double valor) {
-        return Dinheiro.deCentavos(Math.round(valor * 100));
+    private void salvarPedidos(ResultadoRodada resultado) {
+        PersistenciaException falhaPersistencia = null;
+        for (Pedido pedido : resultado.pedidos) {
+            try {
+                repo.salvar(pedido);
+            } catch (RuntimeException falha) {
+                if (falhaPersistencia == null) {
+                    falhaPersistencia = new PersistenciaException(
+                            "Falha ao salvar pedidos da compra " + resultado.getProtocolo()
+                                    + " no mercado " + resultado.getMercadoVencedor(), falha);
+                } else {
+                    falhaPersistencia.addSuppressed(falha);
+                }
+            }
+        }
+        if (falhaPersistencia != null) {
+            throw falhaPersistencia;
+        }
     }
 }

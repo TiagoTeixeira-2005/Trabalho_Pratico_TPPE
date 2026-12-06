@@ -17,6 +17,12 @@
 > Este relatório é o seu roteiro para a defesa oral. Preencha com **fatos verificáveis** (hashes de commit, nomes de testes). Ele não substitui o domínio individual do código.
 
 ## 1. Visão geral da arquitetura
+Técnica	Onde	Problema que evita	Teste que ataca	Custo
+Fail fast	ProcessadorCompra, lança SemCotacaoValidaException sem cotações	NPE longe da origem	semCotacoes_lancaSemCotacaoValidaException	nenhum
+Exceção com contexto	CompraNaoRealizadaException com as falhas como suppressed	perder a causa de cada falha	todasAsComprasFalham_preservaAsCausasComoSuprimidas	memória por falha
+Cópia defensiva e imutabilidade	Collections.unmodifiableMap do lote e dos preços	mercado que altera o que recebe	loteEntregueAoMercadoEhImutavel, mercadoQueTentaAlterarOLote_...	uma cópia por compra
+Log seguro	WARNING de mensagem fixa, sem nome do mercado	log injection	compraRecusada_registraWarningDeUmaLinhaSemONomeDoMercado, mensagemDeExcecaoComQuebraDeLinha_naoVazaParaOLog	menos detalhe no log
+Validação de dado externo	emBranco(protocolo)	protocolo “invisível” aceito	protocoloComEspacosUnicodeNaoQuebraveis_naoEAceito	definição de “branco” mais ampla
 
 _Em até 10 linhas: antes (o legado) e depois (suas classes e responsabilidades). Um diagrama simples é bem-vindo._
 
@@ -24,13 +30,13 @@ _Em até 10 linhas: antes (o legado) e depois (suas classes e responsabilidades)
 
 | # | Smell encontrado (nome do catálogo) | Onde estava | Refatoração aplicada (nome) | Teste que protegeu | Commit |
 |---|---|---|---|---|---|
-| 1 | Falta de barricada (validação na fronteira) | `SistemaCompras.receberLista`, linhas 22-28: aceita qualquer identificador de comprador (maiúsculas, vazio, nulo, espaços, `\n`, acentos, dígitos de outros alfabetos) | Extrair Classe (`ValidadorEntrada`) + validação via TDD da RN-01 | `CaracterizacaoIdCompradorTest` | |
+| 1 | Falta de barricada (validação na fronteira) | `SistemaCompras.receberLista`, linhas 22-28: aceita qualquer identificador de comprador (maiúsculas, vazio, nulo, espaços, `\n`, acentos, dígitos de outros alfabetos) | Extrair Classe (`ValidadorEntrada`) + validação via TDD da RN-01 | `CaracterizacaoIdCompradorTest` | `2351593`<br>`a264d2e` |
 | 2 | `null` como sinal (falha longe da origem) | `SistemaCompras.receberLista`, linhas 24-26 (`if (itens == null) return;` descarta a lista em silêncio). Quantidade ou SKU nulos são aceitos e só quebram depois, com `NullPointerException` dentro de `fecharRodada` (linhas 38 e 81) | Substituir Condicionais Aninhadas por Cláusulas-Guarda, com fail fast (`EntradaInvalidaException`) via TDD da RN-02 | `CaracterizacaoListaComprasTest`:<br>`legadoIgnoraMapaNuloSemErro`<br>`legadoAceitaQuantidadeNulaEQuebraSoNoFecharRodada`<br>`legadoAceitaSkuNuloEQuebraSoNoFecharRodada` | |
 | 3 | Exposição de estrutura interna (*aliasing*) | `SistemaCompras.receberLista`, linha 27 (`listas.put(compradorId, itens)` guarda o mapa do chamador sem cópia) e `fecharRodada`, linha 97 (`p.setItens(l)` repassa o mesmo mapa ao `Pedido`) | Cópia defensiva (`Map.copyOf`) da entrada validada | `CaracterizacaoListaDuplicadaEAliasingTest` | |
-| 4 | Campo público | `SistemaCompras`, linha 13 (`public Map<String, Map<String, Integer>> listas`) | Encapsular Campo | `CaracterizacaoListaDuplicadaEAliasingTest` | |
-| 5 | Código Morto (*Dead Code*) e estado estático | `SistemaCompras`, linhas 14 e 32 (`static int contador` é incrementado e nunca lido, e é compartilhado entre instâncias) | Remover Código Morto | `CaracterizacaoIdCompradorTest`<br>`CaracterizacaoListaDuplicadaEAliasingTest` | |
-| 6 | `System.out` como log / log inseguro (*log injection*) | `SistemaCompras.receberLista`, linha 23 (imprime o ID e a lista brutos) e `fecharRodada`, linha 64 (imprime o nome do mercado, que vem de sistema externo). Um `\n` no ID ou no nome do mercado forja uma linha falsa na saída | Não é refatoração (muda o comportamento): `java.util.logging` em `WARNING`, mensagem de uma linha sem a entrada bruta, e Extrair Classe `LogSeguro` (sanitiza `\n`/`\r`) via TDD da RN-02 e da RN-11, em commits `fix:` | `CaracterizacaoLogEntradaTest` | |
-| 7 | Comentários (*Comments*) | Comentários que repetem o nome do método ou dizem *o que* o trecho faz: `// recebe a lista de um comprador` (linha 21), `// pede cotacao pra todo mundo` (45), `// compra` (73) e `// divide entre os compradores` (89) | Remover Comentário (linha 21) e Extrair Método, em que o nome do método substitui o comentário → `comprar()` (linha 73) | Linha 21: —<br>Linha 73, `CaracterizacaoCompraTest`:<br>`legado_protocoloNullEAceitoEARodadaProssegue`<br>`legado_compraFalha_geraProtocoloNullEPedidoNullAna`<br>`legado_compraLancaRuntimeException_tambemViraProtocoloNull`<br>`legado_compraFalha_naoTentaOutroMercado`<br>`legado_semCotacaoValida_terminaEmNullPointerException`<br>`legado_compraBemSucedida_umComprador` | `2af097e` |
+| 4 | Campo público | `SistemaCompras`, linha 13 (`public Map<String, Map<String, Integer>> listas`) | Encapsular Campo | `CaracterizacaoListaDuplicadaEAliasingTest` | `37d11f6` |
+| 5 | Código Morto (*Dead Code*) e estado estático | `SistemaCompras`, linhas 14 e 32 (`static int contador` é incrementado e nunca lido, e é compartilhado entre instâncias) | Remover Código Morto | `CaracterizacaoIdCompradorTest`<br>`CaracterizacaoListaDuplicadaEAliasingTest` | `441a70e` |
+| 6 | `System.out` como log / log inseguro (*log injection*) | `SistemaCompras.receberLista`, linha 23 (imprime o ID e a lista brutos) e `fecharRodada`, linha 64 (imprime o nome do mercado, que vem de sistema externo). Um `\n` no ID ou no nome do mercado forja uma linha falsa na saída | Fase 2 (refatoração, sem mudar o comportamento): Extrair Classe → `LogSeguro`, com `sanitizar` ainda devolvendo o texto sem mudança, e todo valor externo do log passando por ele. Extrair Método → `registrarRecebimento` (`SistemaCompras`) e `registrarFalhaNaCotacao` (`AvaliadorCotacao`). Fase 3 (muda o comportamento, em commits `fix:` via TDD da RN-11): `sanitizar` troca `\n`/`\r` e o log passa para `java.util.logging` em `WARNING`, mexendo só nesses métodos | `CaracterizacaoLogEntradaTest` | `2c7da36`<br>`11d764e`<br>`25db86f`<br>`88e223a`<br>`ac53a74` |
+| 7 | Comentários (*Comments*) | Comentários que repetem o nome do método ou dizem *o que* o trecho faz: `// recebe a lista de um comprador` (linha 21), `// pede cotacao pra todo mundo` (45), `// compra` (73) e `// divide entre os compradores` (89) | Remover Comentário (linha 21) e Extrair Método, em que o nome do método substitui o comentário → `comprar()` (linha 73) | Linha 21: —<br>Linha 73, `CaracterizacaoCompraTest`:<br>`legado_protocoloNullEAceitoEARodadaProssegue`<br>`legado_compraFalha_geraProtocoloNullEPedidoNullAna`<br>`legado_compraLancaRuntimeException_tambemViraProtocoloNull`<br>`legado_compraFalha_naoTentaOutroMercado`<br>`legado_semCotacaoValida_terminaEmNullPointerException`<br>`legado_compraBemSucedida_umComprador` | `b8e5fa7`<br>`2af097e` |
 | 8 | Método Longo (*Long Method*) | `SistemaCompras.fecharRodada()`, linhas 31 a 118: agrega o lote (34 a 44, consolidação da RN-03), cota e valida as cotações (46 a 72, RN-04), compra (74 a 79), busca frete (83 a 87) e rateia e persiste (90 a 115). O trecho da compra é `protocolo = null; try { vencedor.comprar(lote, melhorPrecos) } catch (Exception e) { printStackTrace }` | Extrair Método → `agruparLote()` (34 a 44) e `escolherVencedor()` (46 a 72), que devolve a `CotacaoValida` vencedora ou `null`. Extrair Método → `comprar(vencedor, lote, precos)`, que devolve o protocolo (ou `null` se falhar, como hoje). `fecharRodada()` passa a chamar `String protocolo = comprar(...)` | `CaracterizacaoCotacaoTest`:<br>`deveSomarQuantidadesPorSkuEntreListas`<br>`excecaoEErrorDoMercadoSaoEngolidos`<br>`loteEntregueAoMercadoEhMutavel`<br>`skuAusenteCustaZeroEVence`<br>`freteIgnoradoNaEscolha`<br>`empateVencePrimeiroDaLista`<br>`CaracterizacaoCompraTest`:<br>`legado_protocoloNullEAceitoEARodadaProssegue`<br>`legado_compraFalha_geraProtocoloNullEPedidoNullAna`<br>`legado_compraLancaRuntimeException_tambemViraProtocoloNull`<br>`legado_compraFalha_naoTentaOutroMercado`<br>`legado_semCotacaoValida_terminaEmNullPointerException`<br>`legado_compraBemSucedida_umComprador` | `236eed1`<br>`32c45f9`<br>`2af097e` |
 | 9 | Classe Grande (*Large Class*) | `SistemaCompras` acumula receber lista, agregar o lote (RN-03), cotar e validar as cotações (RN-04), escolher, comprar (74 a 79), ratear e persistir (`repo.salvar`, linha 113) | Extrair Classe → `ProcessadorCompra`: recebe o método `comprar()` extraído no smell 8 e passa a ser a única classe responsável por tentar a compra | `CaracterizacaoCompraTest`:<br>`legado_protocoloNullEAceitoEARodadaProssegue`<br>`legado_semCotacaoValida_terminaEmNullPointerException`<br>`legado_semNenhumMercado_terminaEmNullPointerException`<br>`legado_semCotacaoValida_naoLancaSemCotacaoValidaException`<br>`legado_compraFalha_geraProtocoloNullEPedidoNullAna`<br>`legado_compraLancaRuntimeException_tambemViraProtocoloNull`<br>`legado_compraFalha_naoTentaOutroMercado`<br>`legado_compraBemSucedida_umComprador` | `82a18e4` |
 | 10 | Mudanças Divergentes (*Divergent Change*) | `SistemaCompras` teria de mudar por regra de compra (RN-08, fail-over), por persistência (`repo.salvar`) e por rateio (RN-07) | Extrair Classe: `ProcessadorCompra` isola o motivo de mudança "compra". Uma regra nova, como o fail-over, passa a alterar só essa classe | `CaracterizacaoCompraTest`:<br>`legado_protocoloNullEAceitoEARodadaProssegue`<br>`legado_semCotacaoValida_terminaEmNullPointerException`<br>`legado_semNenhumMercado_terminaEmNullPointerException`<br>`legado_semCotacaoValida_naoLancaSemCotacaoValidaException`<br>`legado_compraFalha_geraProtocoloNullEPedidoNullAna`<br>`legado_compraLancaRuntimeException_tambemViraProtocoloNull`<br>`legado_compraFalha_naoTentaOutroMercado`<br>`legado_compraBemSucedida_umComprador` | `82a18e4` |
@@ -52,7 +58,7 @@ _Em até 10 linhas: antes (o legado) e depois (suas classes e responsabilidades)
 | RN-05 | | | | |
 | RN-06 | | | | |
 | RN-07 | | | | |
-| RN-08 | | | | |
+| RN-08 | `ProcessadorCompraTest`<br>`FecharRodadaCompraTest`<br>`CaracterizacaoCompraTest` |`51c5a58`<br>`4388227`<br>`f62bd4f` | `6e4f41c`<br>`5558214`<br>`5d41b77` | |
 | RN-09 | | | | |
 | RN-10 | | | | |
 | RN-11 | | | | |
@@ -63,13 +69,13 @@ _Em até 10 linhas: antes (o legado) e depois (suas classes e responsabilidades)
 | Técnica defensiva | Onde foi aplicada | Problema que evita | Teste que ataca a defesa | Custo / efeito colateral |
 |---|---|---|---|---|
 | Barricada | | | | |
-| Fail fast / pré-condição | | | | |
-| Asserção | | | | |
+| Fail fast / pré-condição | `ProcessadorCompra`, lança `SemCotacaoValidaException` quando não há cotações | `NullPointerException` longe da origem | `semCotacoes_lancaSemCotacaoValidaException` | Nenhum |
+| Exceção com contexto | `CompraNaoRealizadaException`, preserva as falhas como *suppressed* | Perder a causa de cada falha | `todasAsComprasFalham_preservaAsCausasComoSuprimidas` | Memória por falha |
 | Exceção com contexto | | | | |
 | Cópia defensiva / imutabilidade | | | | |
 | `try-with-resources` | | | | |
 | Consulta parametrizada | | | | |
-| Log seguro | | | | |
+| Log seguro | `LogSeguro`, com registro `WARNING` de mensagem fixa, sem nome do mercado ou dados externos | *Log injection* e falsificação de linhas no log | `compraRecusada_registraWarningDeUmaLinhaSemONomeDoMercado`, `mensagemDeExcecaoComQuebraDeLinha_naoVazaParaOLog` | Menos detalhes no log |
 
 ## 5. Onde NÃO aplicamos defesa (e por quê)
 
