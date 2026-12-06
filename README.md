@@ -50,6 +50,10 @@ _Em até 10 linhas: antes (o legado) e depois (suas classes e responsabilidades)
 | 18 | Método Longo (*Long Method*) | `PedidoRepositorioJdbc.buscarPorComprador()`: consulta, mapeamento do `Pedido` e carga dos itens no mesmo método | Extrair Método → `mapearPedido(ResultSet)` e `carregarItens(Pedido)` | `PedidoRepositorioJdbcTest`  `legado_salvaEBuscaPedidoComItens`, `legado_BuscaRetornaApenasComprador` | `36dd5b5`<br>`bab7ea4` |
 | 19 | Textos mágicos (*Magic Literal*) | `PedidoRepositorioJdbc`: SQL escrito inline no construtor, em `salvar()` e na busca | Introduzir Constante (SQL) | `PedidoRepositorioJdbcTest` `legado_salvaEBuscaPedidoComItens`, `legado_BuscaRetornaApenasComprador` | `6075921` |
 | 20 | Vazamento de recursos | `PedidoRepositorioJdbc`: `Statement` e `ResultSet` nunca fechados | Introduzir `try-with-resources` | `PedidoRepositorioJdbcTest` `legado_salvaEBuscaPedidoComItens`, `legado_BuscaRetornaApenasComprador` | `2cdcbda` |
+| 21 | Método longo (*Long Method*) | `SistemaCompras.fecharRodada()` acumulava o fechamento da rodada, a montagem dos pedidos e o rateio. | Extrair Método → `fracionar()`. | `CaracterizacaoRateioTest` no commit da refatoração, incluindo `fecharRodada_divideFreteIgualmenteMesmoComSubtotaisDiferentes` e `fecharRodada_devolvePedidosNaOrdemDeChegadaComIdComposto`. | `9f398d4` |
+| 22 | Código duplicado (*Duplicated Code*) | Na RN-09, o cálculo de frete e totais repetia a conversão para duas casas decimais. | Extrair Método → `arredondarParaDuasCasas()`. O cálculo decimal da RN-07 assumiu essa responsabilidade depois. | `CaracterizacaoRateioTest.fecharRodada_devolveValoresMonetariosComDuasCasasDecimais` | `66b4efb` |
+| 23 | Classe grande (*Large Class*) | Na RN-07, `SistemaCompras` concentrava a coordenação da rodada e o algoritmo de maior resto. | Extrair Classe → `RepartidorMaiorResto`, usado no rateio por SKU e no frete. | Os quatro cenários da RN-07 em `CaracterizacaoRateioTest`, listados na seção 3. | `5760fd2` |
+| 24 | Método longo (*Long Method*) | Na RN-10, `SistemaCompras.fecharRodada()` incluía o laço de gravação e a agregação das falhas. | Extrair Método → `salvarPedidos()`. | `CaracterizacaoRateioTest.fecharRodada_tentaSalvarTodosOsPedidosEAgregaFalhasComContexto` | `66af45a` |
 
 ## 3. TDD: regra por regra
 
@@ -61,16 +65,18 @@ _Em até 10 linhas: antes (o legado) e depois (suas classes e responsabilidades)
 | RN-04 | `CotacaoTest`:<br>`mercadoSemSkuDoLoteFicaForaDaLista`<br>`mercadoIndisponivelNaCotacaoFicaForaDaLista`<br>`runtimeExceptionNaCotacaoFazMercadoFicarForaDaLista`<br>`errorNaCotacaoPropaga`<br>`nomeEmBrancoFazMercadoFicarForaDaLista`<br>`precoMenorQueUmCentavoFazMercadoFicarForaDaLista`<br>`freteNegativoFazMercadoFicarForaDaLista`<br>`alterarMapaDePrecosDepoisDeDevolverNaoMudaTotalDaCotacao`<br>`chaveExtraComPrecoNuloEhIgnorada`<br>`chaveExtraNulaEhIgnorada`<br>`nomeQueLancaExcecaoSoDesqualificaOMercado` | `8561d35`<br>`089a471`<br>`9173c67`<br>`c2f7cd7` | `0a9831f`<br>`e6ebd2a`<br>`7704549`<br>`7289e70` | — |
 | RN-05 | `DinheiroTest`:<br>`arredondarDevolveEscala2`<br>`arredondarEmpateDesceParaOPar`<br>`arredondarEmpateSobeParaOPar`<br>`CotacaoTest`:<br>`totalSomaItensEFrete`<br>`totalArredondaCadaLinhaComHalfEven`<br>`avaliarOrdenaCotacoesPeloTotalComFrete`<br>`freteEntraNaEscolhaDoVencedor`<br>`freteEhArredondadoAntesDeCompararTotais` | `5979dca`<br>`cf59429`<br>`b4904b6` | `689db5a`<br>`6d0768c` (\*)<br>`979fee2` | — |
 | RN-06 | `CotacaoTest`:<br>`empateVenceMenorNome`<br>`desempateIndependeDaOrdemDosMercados`<br>`empateContaOFrete` | `71c9a19` (\*)<br>`9d7a838` | `6d0768c` (\*) | — |
-| RN-07 | | | | |
+| RN-07 | `CaracterizacaoRateioTest`<br>`fecharRodada_rateiaFreteProporcionalAoSubtotalDeCadaPedido`<br>`fecharRodada_destinaCentavoDeFreteAoMaiorRestoEPreservaTotalDoLote`<br>`fecharRodada_rateiaValorArredondadoDaLinhaDoSkuPeloMaiorResto`<br>`fecharRodada_desempataRestosPorCompradorEDistribuiCadaSkuSeparadamente` | `cf48a46` | `d5043a6` | `5760fd2` extraiu `RepartidorMaiorResto`. |
 | RN-08 | `ProcessadorCompraTest`<br>`FecharRodadaCompraTest`<br>`CaracterizacaoCompraTest` |`51c5a58`<br>`4388227`<br>`f62bd4f` | `6e4f41c`<br>`5558214`<br>`5d41b77` | |
-| RN-09 | | | | |
-| RN-10 | | | | |
+| RN-09 | `CaracterizacaoRateioTest`<br>`fecharRodada_devolveValoresMonetariosComDuasCasasDecimais`<br>`fecharRodada_devolvePedidosOrdenadosPorCompradorComIdComposto` | `1f30785` | `ead2ff8` | `66b4efb` extraiu `arredondarParaDuasCasas()`. |
+| RN-10 | `CaracterizacaoRateioTest`<br>`fecharRodada_semListasFalhaAntesDeConsultarMercado`<br>`fecharRodada_tentaSalvarTodosOsPedidosEAgregaFalhasComContexto`<br>`fecharRodada_falhaAoSalvarEncerraRodadaSemRepetirCompra`<br>`fecharRodada_usaNomeEFreteDaCotacaoConfirmada` | `0d9a84c`<br>`be9479d` | `6a5f857`<br>`0b2eaea` | `66af45a` extraiu `salvarPedidos()` após o primeiro ciclo. |
 | RN-11 | `persisteNomeComApostrofo`<br>`NaoRetornaPedidosDeOutrosClientes`<br>`persisteNomeComPontoEVirgula` | `9401d72`<br>`a5c19b2` | `887ab52`<br>`5668ab9`<br>`99507b1` | |
 | RN-12 | `SalvarLancaPersistenciaException`<br>`falhaBuscaCompradorLancaPersistenciaException`<br>`construtorLancaPesistenciaException`<br>`DesfazPedido`<br>`RestauraAutocommitOriginalAposSucesso`<br>`RestauraAutocommitOriginalAposFalha`<br>`NuncaFechaConexaoCompartilhada` | `d7d0f64`<br>`c9c21c4`<br>`fb820bd`<br>`0347ac6`<br>`8fe2f5b`<br>`8fe2f5b`<br>`7f84a31`  | `7ee08bf`<br>`5a56640`<br>`33f8d49`<br>`df98970`<br>`2555c39`<br>`2555c39`| |
 
 **(\*) Desvio no ciclo da dupla B (RN-05 e RN-06).** O commit `6d0768c` ("feat: RN-06 desempate pelo menor nome") implementou de uma vez o total da RN-05 (frete, `BigDecimal`, arredondamento por linha) e o desempate da RN-06. Para a RN-05 o vermelho já existia (`cf59429`). Para a RN-06 o `test:` (`71c9a19`) foi escrito antes, mas entrou na `dev` só depois do `feat:` (PR #28). Por isso os testes da RN-06 passaram de primeira na `dev`: eles servem como teste de proteção, e não como especificação. O histórico já publicado não foi reescrito.
 
 **Caracterizações substituídas (dupla B).** Os testes de caracterização que registravam o comportamento errado do legado foram apagados no commit `test:` da regra que corrige esse comportamento: `freteIgnoradoNaEscolha` em `cf59429` (RN-05), `skuAusenteCustaZeroEVence` e `excecaoEErrorDoMercadoSaoEngolidos` em `8561d35` (RN-04), `loteEntregueAoMercadoEhMutavel` em `b42ae64` (RN-03) e `empateVencePrimeiroDaLista` em `bdfd8f9` (RN-06).
+
+**Fechamento da rodada (RN-10).** O primeiro ciclo especificou a pré-condição, as tentativas de gravação e o encerramento mesmo quando o repositório falha. O segundo ciclo passou a usar o nome e o frete da cotação confirmada e reforçou a verificação da ordem de gravação por comprador. [PR #19](https://github.com/TiagoTeixeira-2005/Trabalho_Pratico_TPPE/pull/19) · [PR #25](https://github.com/TiagoTeixeira-2005/Trabalho_Pratico_TPPE/pull/25)
 
 ## 4. Defesas: técnica, lugar, ataque e teste
 
@@ -84,6 +90,9 @@ _Em até 10 linhas: antes (o legado) e depois (suas classes e responsabilidades)
 | `try-with-resources` | `PedidoRepositorioJdbc`, construtor, `gravar()`, `buscarPorComprador()` e `carregarItens()` | `Statement` e `ResultSet` vazados | `FechaTodosOsRecursosJdbcEmSucessoEEmFalha` | Nenhum |
 | Consulta parametrizada |`PedidoRepositorioJdbc.salvar()`, `buscarPorComprador()` e `carregarItens()` | Injeção de SQL, apóstrofo e `;` no dado | `persisteNomeComApostrofo`, `persisteNomeComPontoEVirgula`, `NaoRetornaPedidosDeOutrosClientes` | Nenhum |
 | Log seguro | `LogSeguro`, com registro `WARNING` de mensagem fixa, sem nome do mercado ou dados externos | *Log injection* e falsificação de linhas no log | `compraRecusada_registraWarningDeUmaLinhaSemONomeDoMercado`, `mensagemDeExcecaoComQuebraDeLinha_naoVazaParaOLog` | Menos detalhes no log |
+| Asserção | RN-07, em `RepartidorMaiorResto.repartir()`. A quantidade de centavos a distribuir após o truncamento é maior ou igual a zero e menor que o número de compradores naquele rateio. | Detecta um erro interno no cálculo dos restos antes de distribuir os centavos. | `CaracterizacaoRateioTest.fecharRodada_destinaCentavoDeFreteAoMaiorRestoEPreservaTotalDoLote` verifica a conservação do total com `-ea`. Falta um teste que acione diretamente a asserção. | A asserção depende de `-ea`. |
+| Fail fast / pré-condição | RN-10, no início de `SistemaCompras.fecharRodada()`. | Evita consultar um mercado ou gravar pedidos para uma rodada vazia. | `CaracterizacaoRateioTest.fecharRodada_semListasFalhaAntesDeConsultarMercado` exige `IllegalStateException` e zero chamadas de cotação, frete, compra e gravação. | O chamador precisa lidar com a exceção ao fechar uma rodada vazia. |
+| Exceção com contexto | RN-10, em `SistemaCompras.salvarPedidos()`. | Preserva a primeira falha como causa, as demais como exceções suprimidas e inclui o mercado e o protocolo na mensagem. | `CaracterizacaoRateioTest.fecharRodada_tentaSalvarTodosOsPedidosEAgregaFalhasComContexto` simula duas falhas e confere o contexto e todas as tentativas de gravação em ordem de comprador. | A exceção é lançada ao fim das tentativas. A gravação pode ficar parcial. |
 
 ## 5. Onde NÃO aplicamos defesa (e por quê)
 
@@ -92,6 +101,9 @@ _Defesa em excesso também é defeito. Cite pelo menos três lugares onde o grup
 - **`Error` não é capturado na cotação** (`AvaliadorCotacao.avaliar`, dupla B). O `catch` pega só `MercadoIndisponivelException` e `RuntimeException`. Um `OutOfMemoryError` ou `StackOverflowError` é problema da JVM, e não "mercado ruim": desqualificar o mercado esconderia uma falha grave. Teste: `CotacaoTest.errorNaCotacaoPropaga`.
 - **O `AvaliadorCotacao` não valida de novo o lote** (dupla B). SKUs e quantidades já passaram pela barricada do `receberLista` (RN-01/RN-02), e o `Lote` é imutável. Validar de novo seria duplicação, e não proteção.
 - **Preço com muitas casas decimais não é rejeitado nem arredondado na entrada** (dupla B). O enunciado permite qualquer número de casas (RN-04). O arredondamento acontece só no total de cada linha (RN-05), e por isso `0,0149` é um preço válido.
+- **RN-07.** `fracionar()` usa os preços da cotação confirmada. A avaliação já verifica a cobertura dos SKUs e os preços, então o rateio pode confiar nesses dados.
+- **RN-09.** A escala monetária é definida durante a montagem dos pedidos e do resultado. Os getters devolvem os valores calculados, evitando repetir a normalização a cada leitura.
+- **RN-10.** `salvarPedidos()` agrega falhas de gravação que chegam como `RuntimeException`. Um `Error` é propagado imediatamente para que uma falha grave interrompa o fluxo.
 
 ## 6. Decisões difíceis e divergências do grupo
 
@@ -101,8 +113,10 @@ _Pelo menos duas decisões em que houve discordância, as alternativas e o crit�
 
 _O que o sistema ainda não protege. Honestidade vale ponto na defesa._
 
+- **RN-10.** Após a confirmação da compra, o sistema limpa as listas e tenta salvar os pedidos individualmente. Se uma parte das gravações falhar, os pedidos gravados com sucesso permanecem no repositório e a rodada termina com `PersistenciaException`. Uma nova chamada sem listas falha antes de consultar o mercado.
+
 ## 8. Quem fez o quê
 
 | Integrante | Principais contribuições (commits, testes, partes do código) |
 |---|---|
-| | |
+| Matheus de Alcântara da Silva Campos | RN-07: rateio por maior resto por SKU e no frete (`d5043a6`, `5760fd2`). RN-09: valores com duas casas, ID composto e ordenação dos pedidos (`ead2ff8`, `66b4efb`). RN-10: encerramento, agregação de falhas e correção do fechamento com a cotação confirmada (`6a5f857`, `66af45a`, `0b2eaea`). Caracterização e TDD em `CaracterizacaoRateioTest`. |
