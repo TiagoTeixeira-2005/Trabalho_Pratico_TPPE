@@ -275,6 +275,24 @@ public class CotacaoTest {
         assertEquals(1, cotacoes.size());
     }
 
+    @Test
+    public void nomeQueLancaExcecaoSoDesqualificaOMercado() {
+        MercadoFalso explosivo = new MercadoFalso("Explosivo",
+                Map.of("ARROZ", new BigDecimal("1.00"), "FEIJAO", new BigDecimal("1.00")), "0.00", "P1") {
+            @Override
+            public String nome() {
+                throw new IllegalStateException("boom");
+            }
+        };
+        MercadoFalso bom = mercadoValido("Bom");
+
+        List<CotacaoValida> cotacoes = avaliador.avaliar(List.of(explosivo, bom),
+                loteDe(Map.of("ARROZ", 2, "FEIJAO", 1)));
+
+        assertEquals(1, cotacoes.size());
+        assertEquals(bom, cotacoes.get(0).mercado());
+    }
+
     private MercadoFalso mercadoValido(String nome) {
         return new MercadoFalso(nome,
                 Map.of("ARROZ", new BigDecimal("5.00"), "FEIJAO", new BigDecimal("8.00")), "0.00", "P1");
