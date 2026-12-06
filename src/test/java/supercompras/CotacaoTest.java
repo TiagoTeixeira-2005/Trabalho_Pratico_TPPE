@@ -48,6 +48,20 @@ public class CotacaoTest {
     }
 
     @Test
+    public void freteEhArredondadoAntesDeCompararTotais() {
+        MercadoFalso zebra = new MercadoFalso("Zebra",
+                Map.of("ARROZ", new BigDecimal("5.00"), "FEIJAO", new BigDecimal("8.00")), "0.00", "P1");
+        MercadoFalso abc = new MercadoFalso("Abc",
+                Map.of("ARROZ", new BigDecimal("5.00"), "FEIJAO", new BigDecimal("8.00")), "0.004", "P2");
+
+        List<CotacaoValida> cotacoes = avaliador.avaliar(List.of(zebra, abc),
+                loteDe(Map.of("ARROZ", 2, "FEIJAO", 1)));
+
+        assertEquals(abc, cotacoes.get(0).mercado());
+        assertEquals(new BigDecimal("18.00"), cotacoes.get(0).total());
+    }
+
+    @Test
     public void avaliarOrdenaCotacoesPeloTotalComFrete() {
         MercadoFalso freteCaro = new MercadoFalso("FreteCaro",
                 Map.of("ARROZ", new BigDecimal("5.00"), "FEIJAO", new BigDecimal("8.00")), "50.00", "P1");
@@ -231,6 +245,52 @@ public class CotacaoTest {
                 loteDe(Map.of("ARROZ", 2, "FEIJAO", 1)));
 
         assertEquals(new BigDecimal("18.00"), cotacoes.get(0).total());
+    }
+
+    @Test
+    public void chaveExtraComPrecoNuloEhIgnorada() {
+        Map<String, BigDecimal> precos = new java.util.HashMap<>();
+        precos.put("ARROZ", new BigDecimal("5.00"));
+        precos.put("FEIJAO", new BigDecimal("8.00"));
+        precos.put("MIL-0001", null);
+        MercadoFalso mercado = new MercadoFalso("Mercado", precos, "0.00", "P1");
+
+        List<CotacaoValida> cotacoes = avaliador.avaliar(List.of(mercado),
+                loteDe(Map.of("ARROZ", 2, "FEIJAO", 1)));
+
+        assertEquals(1, cotacoes.size());
+    }
+
+    @Test
+    public void chaveExtraNulaEhIgnorada() {
+        Map<String, BigDecimal> precos = new java.util.HashMap<>();
+        precos.put("ARROZ", new BigDecimal("5.00"));
+        precos.put("FEIJAO", new BigDecimal("8.00"));
+        precos.put(null, new BigDecimal("1.00"));
+        MercadoFalso mercado = new MercadoFalso("Mercado", precos, "0.00", "P1");
+
+        List<CotacaoValida> cotacoes = avaliador.avaliar(List.of(mercado),
+                loteDe(Map.of("ARROZ", 2, "FEIJAO", 1)));
+
+        assertEquals(1, cotacoes.size());
+    }
+
+    @Test
+    public void nomeQueLancaExcecaoSoDesqualificaOMercado() {
+        MercadoFalso explosivo = new MercadoFalso("Explosivo",
+                Map.of("ARROZ", new BigDecimal("1.00"), "FEIJAO", new BigDecimal("1.00")), "0.00", "P1") {
+            @Override
+            public String nome() {
+                throw new IllegalStateException("boom");
+            }
+        };
+        MercadoFalso bom = mercadoValido("Bom");
+
+        List<CotacaoValida> cotacoes = avaliador.avaliar(List.of(explosivo, bom),
+                loteDe(Map.of("ARROZ", 2, "FEIJAO", 1)));
+
+        assertEquals(1, cotacoes.size());
+        assertEquals(bom, cotacoes.get(0).mercado());
     }
 
     private MercadoFalso mercadoValido(String nome) {
