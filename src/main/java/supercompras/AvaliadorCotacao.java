@@ -18,12 +18,13 @@ final class AvaliadorCotacao {
     List<CotacaoValida> avaliar(List<Mercado> mercados, Lote lote) {
         List<CotacaoValida> cotacoes = new ArrayList<>();
         for (Mercado mercado : mercados) {
+            String nome = null;
             try {
-                String nome = mercado.nome();
+                nome = mercado.nome();
                 Map<String, BigDecimal> precos = copiarPrecosDoLote(mercado.cotarPrecosUnitarios(lote.itens()), lote);
                 BigDecimal frete = mercado.frete(lote.itens());
                 if (!cotacaoValida(nome, precos, frete, lote)) {
-                    registrarFalhaNaCotacao(mercado);
+                    registrarFalhaNaCotacao(nome);
                     continue;
                 }
                 BigDecimal subtotal = BigDecimal.ZERO;
@@ -35,7 +36,7 @@ final class AvaliadorCotacao {
                 BigDecimal total = subtotal.add(Dinheiro.arredondar(frete));
                 cotacoes.add(new CotacaoValida(mercado, nome, precos, frete, total));
             } catch (MercadoIndisponivelException | RuntimeException e) {
-                registrarFalhaNaCotacao(mercado);
+                registrarFalhaNaCotacao(nome);
             }
         }
         cotacoes.sort(Comparator.comparing(CotacaoValida::total)
@@ -64,7 +65,7 @@ final class AvaliadorCotacao {
         return true;
     }
 
-    private void registrarFalhaNaCotacao(Mercado mercado) {
-        LOG.warning("Falha na cotação do mercado " + LogSeguro.sanitizar(mercado.nome()));
+    private void registrarFalhaNaCotacao(String nome) {
+        LOG.warning("Falha na cotação do mercado " + LogSeguro.sanitizar(nome));
     }
 }
