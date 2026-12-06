@@ -48,6 +48,20 @@ public class CotacaoTest {
     }
 
     @Test
+    public void freteEhArredondadoAntesDeCompararTotais() {
+        MercadoFalso zebra = new MercadoFalso("Zebra",
+                Map.of("ARROZ", new BigDecimal("5.00"), "FEIJAO", new BigDecimal("8.00")), "0.00", "P1");
+        MercadoFalso abc = new MercadoFalso("Abc",
+                Map.of("ARROZ", new BigDecimal("5.00"), "FEIJAO", new BigDecimal("8.00")), "0.004", "P2");
+
+        List<CotacaoValida> cotacoes = avaliador.avaliar(List.of(zebra, abc),
+                loteDe(Map.of("ARROZ", 2, "FEIJAO", 1)));
+
+        assertEquals(abc, cotacoes.get(0).mercado());
+        assertEquals(new BigDecimal("18.00"), cotacoes.get(0).total());
+    }
+
+    @Test
     public void avaliarOrdenaCotacoesPeloTotalComFrete() {
         MercadoFalso freteCaro = new MercadoFalso("FreteCaro",
                 Map.of("ARROZ", new BigDecimal("5.00"), "FEIJAO", new BigDecimal("8.00")), "50.00", "P1");
