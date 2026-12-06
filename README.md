@@ -46,6 +46,10 @@ _Em até 10 linhas: antes (o legado) e depois (suas classes e responsabilidades)
 | 14 | Exceção engolida | `SistemaCompras.fecharRodada`: linhas 63-66 (`catch (Throwable t)` na cotação só imprime e passa para o próximo mercado), 77-79 (`e.printStackTrace()` na compra) e 86-87 (`catch` vazio no frete). A falha da compra vira `protocolo = null` e o erro só aparece depois | Lançar as exceções do contrato (`CompraNaoRealizadaException`) via TDD da RN-08 | `CaracterizacaoCotacaoTest`:<br>`excecaoEErrorDoMercadoSaoEngolidos`<br>`CaracterizacaoCompraTest`:<br>`legado_compraFalha_geraProtocoloNullEPedidoNullAna`<br>`legado_compraLancaRuntimeException_tambemViraProtocoloNull`<br>`CaracterizacaoListaComprasTest`:<br>`legadoAceitaQuantidadeNulaEQuebraSoNoFecharRodada` (passa pelo `printStackTrace`) | |
 | 15 | Nomes não informativos (*Mysterious Name*) | `SistemaCompras.fecharRodada`, linhas 35-43 e 90-113 (`c`, `l`, `p`, `m`, `r`, `f`, `v`, `sub`) | Renomear Variável | `CaracterizacaoIdCompradorTest`<br>`CaracterizacaoListaDuplicadaEAliasingTest`<br>`CaracterizacaoListaComprasTest`<br>(todos passam por `fecharRodada`) | `13779fe` |
 | 16 | Textos mágicos (*Magic Literal*) | Aparece durante a Fase 3: as expressões regulares do ID (`[a-z0-9][a-z0-9_.-]{2,29}`) e do SKU (`[A-Z]{3}-[0-9]{4}`) nascem como literais dentro de `ValidadorEntrada` | Introduzir Constante (passo "refatora" do ciclo de TDD, depois do verde) | Testes da RN-01 e da RN-02 (Fase 3) | |
+| 17 | Campo exposto | `PedidoRepositorioJdbc`: campo `Connection c` visível no pacote | Encapsular Campo (`private final`) | `PedidoRepositorioJdbcTest`  `legado_salvaEBuscaPedidoComItens`, `legado_BuscaRetornaApenasComprador` | `36dd5b5` |
+| 18 | Método Longo (*Long Method*) | `PedidoRepositorioJdbc.buscarPorComprador()`: consulta, mapeamento do `Pedido` e carga dos itens no mesmo método | Extrair Método → `mapearPedido(ResultSet)` e `carregarItens(Pedido)` | `PedidoRepositorioJdbcTest`  `legado_salvaEBuscaPedidoComItens`, `legado_BuscaRetornaApenasComprador` | `36dd5b5`<br>`bab7ea4` |
+| 19 | Textos mágicos (*Magic Literal*) | `PedidoRepositorioJdbc`: SQL escrito inline no construtor, em `salvar()` e na busca | Introduzir Constante (SQL) | `PedidoRepositorioJdbcTest` `legado_salvaEBuscaPedidoComItens`, `legado_BuscaRetornaApenasComprador` | `6075921` |
+| 20 | Vazamento de recursos | `PedidoRepositorioJdbc`: `Statement` e `ResultSet` nunca fechados | Introduzir `try-with-resources` | `PedidoRepositorioJdbcTest` `legado_salvaEBuscaPedidoComItens`, `legado_BuscaRetornaApenasComprador` | `2cdcbda` |
 
 ## 3. TDD: regra por regra
 
@@ -61,8 +65,8 @@ _Em até 10 linhas: antes (o legado) e depois (suas classes e responsabilidades)
 | RN-08 | `ProcessadorCompraTest`<br>`FecharRodadaCompraTest`<br>`CaracterizacaoCompraTest` |`51c5a58`<br>`4388227`<br>`f62bd4f` | `6e4f41c`<br>`5558214`<br>`5d41b77` | |
 | RN-09 | | | | |
 | RN-10 | | | | |
-| RN-11 | | | | |
-| RN-12 | | | | |
+| RN-11 | `persisteNomeComApostrofo`<br>`NaoRetornaPedidosDeOutrosClientes`<br>`persisteNomeComPontoEVirgula` | `9401d72`<br>`a5c19b2` | `887ab52`<br>`5668ab9`<br>`99507b1` | |
+| RN-12 | `SalvarLancaPersistenciaException`<br>`falhaBuscaCompradorLancaPersistenciaException`<br>`construtorLancaPesistenciaException`<br>`DesfazPedido`<br>`RestauraAutocommitOriginalAposSucesso`<br>`RestauraAutocommitOriginalAposFalha`<br>`NuncaFechaConexaoCompartilhada` | `d7d0f64`<br>`c9c21c4`<br>`fb820bd`<br>`0347ac6`<br>`8fe2f5b`<br>`8fe2f5b`<br>`7f84a31`  | `7ee08bf`<br>`5a56640`<br>`33f8d49`<br>`df98970`<br>`2555c39`<br>`2555c39`| |
 
 ## 4. Defesas: técnica, lugar, ataque e teste
 
