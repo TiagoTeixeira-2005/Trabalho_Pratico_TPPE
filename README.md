@@ -72,13 +72,12 @@ _Em até 10 linhas: antes (o legado) e depois (suas classes e responsabilidades)
 
 | Técnica defensiva | Onde foi aplicada | Problema que evita | Teste que ataca a defesa | Custo / efeito colateral |
 |---|---|---|---|---|
-| Barricada | | | | |
+| Barricada |`PedidoRepositorioJdbc.buscarPorComprador()`, valida o id com `ValidadorEntrada` antes de consultar | Id hostil chegando ao banco | `IdDeCompradorForaDoFormatoNaoConsultaOBanco` | Uma validação por busca |
 | Fail fast / pré-condição | `ProcessadorCompra`, lança `SemCotacaoValidaException` quando não há cotações | `NullPointerException` longe da origem | `semCotacoes_lancaSemCotacaoValidaException` | Nenhum |
 | Exceção com contexto | `CompraNaoRealizadaException`, preserva as falhas como *suppressed* | Perder a causa de cada falha | `todasAsComprasFalham_preservaAsCausasComoSuprimidas` | Memória por falha |
-| Exceção com contexto | | | | |
 | Cópia defensiva / imutabilidade | | | | |
-| `try-with-resources` | | | | |
-| Consulta parametrizada | | | | |
+| `try-with-resources` | `PedidoRepositorioJdbc`, construtor, `gravar()`, `buscarPorComprador()` e `carregarItens()` | `Statement` e `ResultSet` vazados | `FechaTodosOsRecursosJdbcEmSucessoEEmFalha` | Nenhum |
+| Consulta parametrizada |`PedidoRepositorioJdbc.salvar()`, `buscarPorComprador()` e `carregarItens()` | Injeção de SQL, apóstrofo e `;` no dado | `persisteNomeComApostrofo`, `persisteNomeComPontoEVirgula`, `NaoRetornaPedidosDeOutrosClientes` | Nenhum |
 | Log seguro | `LogSeguro`, com registro `WARNING` de mensagem fixa, sem nome do mercado ou dados externos | *Log injection* e falsificação de linhas no log | `compraRecusada_registraWarningDeUmaLinhaSemONomeDoMercado`, `mensagemDeExcecaoComQuebraDeLinha_naoVazaParaOLog` | Menos detalhes no log |
 
 ## 5. Onde NÃO aplicamos defesa (e por quê)
