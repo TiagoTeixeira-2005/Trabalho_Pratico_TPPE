@@ -76,7 +76,8 @@ _Em até 10 linhas: antes (o legado) e depois (suas classes e responsabilidades)
 | Fail fast / pré-condição | `ProcessadorCompra`, lança `SemCotacaoValidaException` quando não há cotações | `NullPointerException` longe da origem | `semCotacoes_lancaSemCotacaoValidaException` | Nenhum |
 | Exceção com contexto | `CompraNaoRealizadaException`, preserva as falhas como *suppressed* | Perder a causa de cada falha | `todasAsComprasFalham_preservaAsCausasComoSuprimidas` | Memória por falha |
 | Exceção com contexto | | | | |
-| Cópia defensiva / imutabilidade | | | | |
+| Cópia defensiva / imutabilidade | `Lote.de` entrega o lote aos mercados como mapa imutável (RN-03). `AvaliadorCotacao.copiarPrecosDoLote` guarda uma cópia imediata e imutável dos preços, só dos SKUs do lote (RN-04) | Mercado hostil que altera o lote recebido ou muda os preços depois de cotar | `CotacaoTest.loteEntregueAoMercadoEhImutavel`, `alterarMapaDePrecosDepoisDeDevolverNaoMudaTotalDaCotacao` | Uma cópia dos preços por mercado |
+| Validação de dado externo | `AvaliadorCotacao.cotacaoValida` e o `catch (MercadoIndisponivelException \| RuntimeException)` do `avaliar`: nome nulo ou em branco, SKU sem preço, preço < 0,01, frete nulo ou negativo, exceção na cotação ou `nome()` que lança desqualificam só aquele mercado (RN-04) | Mercado sem o item vencendo com custo zero, ou um mercado ruim derrubando a rodada inteira | `CotacaoTest.mercadoSemSkuDoLoteFicaForaDaLista`, `precoMenorQueUmCentavoFazMercadoFicarForaDaLista`, `freteNegativoFazMercadoFicarForaDaLista`, `nomeQueLancaExcecaoSoDesqualificaOMercado`, `chaveExtraNulaEhIgnorada` | Um único dado ruim descarta o mercado inteiro |
 | `try-with-resources` | | | | |
 | Consulta parametrizada | | | | |
 | Log seguro | `LogSeguro`, com registro `WARNING` de mensagem fixa, sem nome do mercado ou dados externos | *Log injection* e falsificação de linhas no log | `compraRecusada_registraWarningDeUmaLinhaSemONomeDoMercado`, `mensagemDeExcecaoComQuebraDeLinha_naoVazaParaOLog` | Menos detalhes no log |
@@ -84,6 +85,10 @@ _Em até 10 linhas: antes (o legado) e depois (suas classes e responsabilidades)
 ## 5. Onde NÃO aplicamos defesa (e por quê)
 
 _Defesa em excesso também é defeito. Cite pelo menos três lugares onde o grupo decidiu **não** validar ou **não** capturar algo, com a justificativa._
+
+- **`Error` não é capturado na cotação** (`AvaliadorCotacao.avaliar`, dupla B). O `catch` pega só `MercadoIndisponivelException` e `RuntimeException`. Um `OutOfMemoryError` ou `StackOverflowError` é problema da JVM, e não "mercado ruim": desqualificar o mercado esconderia uma falha grave. Teste: `CotacaoTest.errorNaCotacaoPropaga`.
+- **O `AvaliadorCotacao` não valida de novo o lote** (dupla B). SKUs e quantidades já passaram pela barricada do `receberLista` (RN-01/RN-02), e o `Lote` é imutável. Validar de novo seria duplicação, e não proteção.
+- **Preço com muitas casas decimais não é rejeitado nem arredondado na entrada** (dupla B). O enunciado permite qualquer número de casas (RN-04). O arredondamento acontece só no total de cada linha (RN-05), e por isso `0,0149` é um preço válido.
 
 ## 6. Decisões difíceis e divergências do grupo
 
