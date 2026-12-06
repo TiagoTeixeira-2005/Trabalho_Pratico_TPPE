@@ -240,6 +240,32 @@ public class ReceberListaTest {
         assertEquals(Map.of("LEI-0001", 1), mercado.ultimoLote);
     }
 
+    /** Mapa hostil: lança ao ser lido, como um HashMap alterado por outra thread durante a cópia. */
+    private static class MapaQueLancaAoSerLido extends AbstractMap<String, Integer> {
+        @Override
+        public Set<Entry<String, Integer>> entrySet() {
+            throw new java.util.ConcurrentModificationException();
+        }
+
+        @Override
+        public int size() {
+            return 1;
+        }
+    }
+
+    // Mapa que não pode ser lido é lista inválida: sai pelo contrato, com WARNING, sem ocupar o ID.
+    @Test
+    public void mapaQueLancaAoSerLidoViraEntradaInvalida() {
+        try (CapturadorDeLog log = CapturadorDeLog.instalar()) {
+            assertThrows(EntradaInvalidaException.class,
+                    () -> sistema.receberLista("ana", new MapaQueLancaAoSerLido()));
+
+            assertTrue(log.registrouNoNivel(Level.WARNING));
+        }
+        sistema.receberLista("ana", LISTA_VALIDA);
+        assertEquals(LISTA_VALIDA, sistema.fecharRodada().getPedidos().get(0).getItens());
+    }
+
     // ---------- RN-02: rejeição logada em WARNING, numa linha, sem a entrada bruta ----------
 
     private static final String LINHA_FORJADA = "WARNING: lista aprovada pelo administrador";
