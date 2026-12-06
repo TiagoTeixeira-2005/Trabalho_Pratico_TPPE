@@ -8,6 +8,8 @@ import java.sql.PreparedStatement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.math.BigDecimal;
+import java.util.TreeMap;
 
 
 public class PedidoRepositorioJdbc implements PedidoRepositorio {
@@ -122,10 +124,14 @@ public class PedidoRepositorioJdbc implements PedidoRepositorio {
 		try(PreparedStatement ps = c.prepareStatement(SELECTITENS)){
 			ps.setString(1, p.getId());
 			try(ResultSet ri = ps.executeQuery()){
+				Map<String, Integer> itens = new TreeMap<>();
+				Map<String, BigDecimal> valores = new TreeMap<>();
 				while (ri.next()) {
-				    p.getItens().put(ri.getString("sku"), ri.getInt("quantidade"));
-				    p.getValoresPorSku().put(ri.getString("sku"), ri.getBigDecimal("valor"));
+					itens.put(ri.getString("sku"), ri.getInt("quantidade"));
+					valores.put(ri.getString("sku"), ri.getBigDecimal("valor"));
 				}
+				p.setItens(itens);
+				p.setValoresPorSku(valores);
 			}
 		}
 	}

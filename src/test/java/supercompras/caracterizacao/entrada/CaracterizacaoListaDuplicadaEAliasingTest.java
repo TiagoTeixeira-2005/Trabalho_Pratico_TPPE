@@ -14,6 +14,7 @@ import supercompras.Mercado;
 import supercompras.Pedido;
 import supercompras.PedidoRepositorio;
 import supercompras.SistemaCompras;
+import static org.junit.Assert.assertNotSame;
 
 /**
  * CARACTERIZAÇÃO (dupla A, Caio): o que o legado faz HOJE com uma segunda lista do mesmo comprador
@@ -107,9 +108,9 @@ public class CaracterizacaoListaDuplicadaEAliasingTest {
         assertEquals(Integer.valueOf(1), mercado.ultimoLote.get("ARR-0002"));
     }
 
-    // legado: o Pedido devolve o MESMO objeto Map que o comprador enviou (aliasing).
+    // RN-12: o Pedido guarda uma cópia; alterar o mapa do comprador depois não o afeta.
     @Test
-    public void legadoRepassaOMapaDoCompradorParaOPedidoSemCopia() {
+    public void pedidoNaoCompartilhaOMapaDoComprador() {
         SistemaCompras sistema = sistemaCom(new MercadoEspiao());
         Map<String, Integer> itens = new HashMap<>();
         itens.put("LEI-0001", 2);
@@ -117,6 +118,8 @@ public class CaracterizacaoListaDuplicadaEAliasingTest {
         sistema.receberLista("ana", itens);
         Pedido pedido = sistema.fecharRodada().getPedidos().get(0);
 
-        assertSame(itens, pedido.getItens());
+        assertNotSame(itens, pedido.getItens());
+        itens.put("ARR-0002", 9);
+        assertEquals(Map.of("LEI-0001", 2), pedido.getItens());
     }
 }
