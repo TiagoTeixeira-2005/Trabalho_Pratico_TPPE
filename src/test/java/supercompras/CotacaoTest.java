@@ -78,13 +78,13 @@ public class CotacaoTest {
 
     private SistemaCompras sistemaCom(Mercado... mercados) {
         SistemaCompras sistema = new SistemaCompras(List.of(mercados), new RepositorioNulo());
-        sistema.receberLista("ana", Map.of("ARROZ", 2, "FEIJAO", 1));
+        sistema.receberLista("ana", Map.of("ARR-0001", 2, "FEI-0001", 1));
         return sistema;
     }
 
     private MercadoFalso mercadoComPrecosIguais(String nome) {
         return new MercadoFalso(nome,
-                Map.of("ARROZ", new BigDecimal("5.00"), "FEIJAO", new BigDecimal("8.00")), "0.00", "P-" + nome);
+                Map.of("ARR-0001", new BigDecimal("5.00"), "FEI-0001", new BigDecimal("8.00")), "0.00", "P-" + nome);
     }
 
     @Test
@@ -99,7 +99,7 @@ public class CotacaoTest {
     public void desempateIndependeDaOrdemDosMercados() {
         MercadoFalso zebra = mercadoComPrecosIguais("Zebra");
         MercadoFalso abc = mercadoComPrecosIguais("Abc");
-        Lote lote = loteDe(Map.of("ARROZ", 2, "FEIJAO", 1));
+        Lote lote = loteDe(Map.of("ARR-0001", 2, "FEI-0001", 1));
 
         assertEquals(abc, avaliador.avaliar(List.of(zebra, abc), lote).get(0).mercado());
         assertEquals(abc, avaliador.avaliar(List.of(abc, zebra), lote).get(0).mercado());
