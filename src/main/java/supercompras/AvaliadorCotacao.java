@@ -2,7 +2,9 @@ package supercompras;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.logging.Logger;
@@ -18,7 +20,7 @@ final class AvaliadorCotacao {
         for (Mercado mercado : mercados) {
             try {
                 String nome = mercado.nome();
-                Map<String, BigDecimal> precos = Map.copyOf(mercado.cotarPrecosUnitarios(lote.itens()));
+                Map<String, BigDecimal> precos = copiarPrecosDoLote(mercado.cotarPrecosUnitarios(lote.itens()), lote);
                 BigDecimal frete = mercado.frete(lote.itens());
                 if (!cotacaoValida(nome, precos, frete, lote)) {
                     registrarFalhaNaCotacao(mercado);
@@ -39,6 +41,14 @@ final class AvaliadorCotacao {
         cotacoes.sort(Comparator.comparing(CotacaoValida::total)
                 .thenComparing(CotacaoValida::nome));
         return cotacoes;
+    }
+
+    private Map<String, BigDecimal> copiarPrecosDoLote(Map<String, BigDecimal> cotados, Lote lote) {
+        Map<String, BigDecimal> precos = new HashMap<>();
+        for (String sku : lote.itens().keySet()) {
+            precos.put(sku, cotados.get(sku));
+        }
+        return Collections.unmodifiableMap(precos);
     }
 
     private boolean cotacaoValida(String nome, Map<String, BigDecimal> precos, BigDecimal frete, Lote lote) {
