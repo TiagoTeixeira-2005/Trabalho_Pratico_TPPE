@@ -30,7 +30,7 @@ final class AvaliadorCotacao {
                             precos.get(item.getKey()).multiply(BigDecimal.valueOf(item.getValue())));
                     subtotal = subtotal.add(totalLinha);
                 }
-                BigDecimal total = subtotal.add(frete);
+                BigDecimal total = subtotal.add(Dinheiro.arredondar(frete));
                 cotacoes.add(new CotacaoValida(mercado, nome, precos, frete, total));
             } catch (MercadoIndisponivelException | RuntimeException e) {
                 registrarFalhaNaCotacao(mercado);
