@@ -53,16 +53,20 @@ _Em até 10 linhas: antes (o legado) e depois (suas classes e responsabilidades)
 |---|---|---|---|---|
 | RN-01 | | | | |
 | RN-02 | | | | |
-| RN-03 | | | | |
-| RN-04 | | | | |
-| RN-05 | | | | |
-| RN-06 | | | | |
+| RN-03 | `CotacaoTest`:<br>`loteEntregueAoMercadoEhImutavel` | `411a32e`<br>`da6434a` | `684d96f` | — (a Extrair Classe `Lote`, `ee50a14`, veio antes, na Fase 2) |
+| RN-04 | `CotacaoTest`:<br>`mercadoSemSkuDoLoteFicaForaDaLista`<br>`mercadoIndisponivelNaCotacaoFicaForaDaLista`<br>`runtimeExceptionNaCotacaoFazMercadoFicarForaDaLista`<br>`errorNaCotacaoPropaga`<br>`nomeEmBrancoFazMercadoFicarForaDaLista`<br>`precoMenorQueUmCentavoFazMercadoFicarForaDaLista`<br>`freteNegativoFazMercadoFicarForaDaLista`<br>`alterarMapaDePrecosDepoisDeDevolverNaoMudaTotalDaCotacao`<br>`chaveExtraComPrecoNuloEhIgnorada`<br>`chaveExtraNulaEhIgnorada`<br>`nomeQueLancaExcecaoSoDesqualificaOMercado` | `8561d35`<br>`089a471`<br>`9173c67`<br>`c2f7cd7` | `0a9831f`<br>`e6ebd2a`<br>`7704549`<br>`7289e70` | — |
+| RN-05 | `DinheiroTest`:<br>`arredondarDevolveEscala2`<br>`arredondarEmpateDesceParaOPar`<br>`arredondarEmpateSobeParaOPar`<br>`CotacaoTest`:<br>`totalSomaItensEFrete`<br>`totalArredondaCadaLinhaComHalfEven`<br>`avaliarOrdenaCotacoesPeloTotalComFrete`<br>`freteEntraNaEscolhaDoVencedor`<br>`freteEhArredondadoAntesDeCompararTotais` | `5979dca`<br>`cf59429`<br>`b4904b6` | `689db5a`<br>`6d0768c` (\*)<br>`979fee2` | — |
+| RN-06 | `CotacaoTest`:<br>`empateVenceMenorNome`<br>`desempateIndependeDaOrdemDosMercados`<br>`empateContaOFrete` | `71c9a19` (\*)<br>`9d7a838` | `6d0768c` (\*) | — |
 | RN-07 | | | | |
 | RN-08 | `ProcessadorCompraTest`<br>`FecharRodadaCompraTest`<br>`CaracterizacaoCompraTest` |`51c5a58`<br>`4388227`<br>`f62bd4f` | `6e4f41c`<br>`5558214`<br>`5d41b77` | |
 | RN-09 | | | | |
 | RN-10 | | | | |
 | RN-11 | | | | |
 | RN-12 | | | | |
+
+**(\*) Desvio no ciclo da dupla B (RN-05 e RN-06).** O commit `6d0768c` ("feat: RN-06 desempate pelo menor nome") implementou de uma vez o total da RN-05 (frete, `BigDecimal`, arredondamento por linha) e o desempate da RN-06. Para a RN-05 o vermelho já existia (`cf59429`). Para a RN-06 o `test:` (`71c9a19`) foi escrito antes, mas entrou na `dev` só depois do `feat:` (PR #28). Por isso os testes da RN-06 passaram de primeira na `dev`: eles servem como teste de proteção, e não como especificação. O histórico já publicado não foi reescrito.
+
+**Caracterizações substituídas (dupla B).** Os testes de caracterização que registravam o comportamento errado do legado foram apagados no commit `test:` da regra que corrige esse comportamento: `freteIgnoradoNaEscolha` em `cf59429` (RN-05), `skuAusenteCustaZeroEVence` e `excecaoEErrorDoMercadoSaoEngolidos` em `8561d35` (RN-04), `loteEntregueAoMercadoEhMutavel` em `b42ae64` (RN-03) e `empateVencePrimeiroDaLista` em `bdfd8f9` (RN-06).
 
 ## 4. Defesas: técnica, lugar, ataque e teste
 
