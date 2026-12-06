@@ -44,7 +44,7 @@ final class ValidadorEntrada {
         if (itens == null) {
             throw new EntradaInvalidaException("lista de compras inválida");
         }
-        Map<String, Integer> copia = new LinkedHashMap<>(itens);
+        Map<String, Integer> copia = copiar(itens);
         if (copia.isEmpty() || copia.size() > 20) {
             throw new EntradaInvalidaException("lista de compras inválida");
         }
@@ -54,6 +54,21 @@ final class ValidadorEntrada {
             }
         }
         return Collections.unmodifiableMap(copia);
+    }
+
+    /**
+     * Lê o mapa do chamador uma única vez. Um mapa que lança ao ser lido (por exemplo, alterado por outra
+     * thread durante a cópia) é lista inválida: vira {@link EntradaInvalidaException}, com a exceção
+     * original como causa. {@code Error} não é capturado.
+     */
+    private static Map<String, Integer> copiar(Map<String, Integer> itens) {
+        try {
+            return new LinkedHashMap<>(itens);
+        } catch (RuntimeException leituraFalhou) {
+            EntradaInvalidaException rejeicao = new EntradaInvalidaException("lista de compras inválida");
+            rejeicao.initCause(leituraFalhou);
+            throw rejeicao;
+        }
     }
 
     private static boolean skuValido(String sku) {
