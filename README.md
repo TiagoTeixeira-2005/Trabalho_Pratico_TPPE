@@ -13,7 +13,6 @@
 | Tiago Lemes Teixeira |  231026581  | TiagoTeixeira-2005 |
 | Vilmar José Fagundes dos Passos Junior |  231026590  | VilmarFagundes |
 
-> Este relatório é o seu roteiro para a defesa oral. Preencha com **fatos verificáveis** (hashes de commit, nomes de testes). Ele não substitui o domínio individual do código.
 
 ## 1. Visão geral da arquitetura
 **Antes.** O legado era uma única classe, `SistemaCompras`, com o campo público `listas` e um `fecharRodada()` de cerca de 90 linhas que agrupava o lote, cotava, comprava, rateava e persistia. O dinheiro era `double`, o log era `System.out`, as exceções dos mercados eram engolidas e o `PedidoRepositorioJdbc` concatenava SQL e não fechava `Statement` nem `ResultSet`.
@@ -66,10 +65,6 @@
 | RN-11 | `persisteNomeComApostrofo`<br>`NaoRetornaPedidosDeOutrosClientes`<br>`persisteNomeComPontoEVirgula`<br>`LogSeguroTest`:<br>`falhaNaCotacaoLogadaEmWarningNumaLinhaMesmoComQuebraDeLinhaNoNome`<br>`retornoDeCarroNoNomeTambemNaoForjaLinha`<br>`falhaNaCotacaoNaoEscreveNoSystemOut` | `9401d72`<br>`a5c19b2`<br>— (o teste entrou junto com o código em `99507b1`)<br>`0df6e72` | `887ab52`<br>`5668ab9`<br>`99507b1`<br>`49e6b6e` | |
 | RN-12 | `SalvarLancaPersistenciaException`<br>`falhaBuscaCompradorLancaPersistenciaException`<br>`construtorLancaPesistenciaException`<br>`DesfazPedido`<br>`RestauraAutocommitOriginalAposSucesso`<br>`RestauraAutocommitOriginalAposFalha`<br>`NuncaFechaConexaoCompartilhada`<br>`fechaTodosOsRecursosJdbcEmSucessoEEmFalha`<br>`ImutabilidadeDosObjetosDevolvidosTest` (8 testes) | `d7d0f64`<br>`c9c21c4`<br>`fb820bd`<br>`0347ac6`<br>`8fe2f5b`<br>`8fe2f5b`<br>`7f84a31`<br>`8d2c2a0`<br>`77e80fc` | `7ee08bf`<br>`5a56640`<br>`33f8d49`<br>`df98970`<br>`2555c39`<br>`2555c39`<br>— (passou de primeira: teste de proteção)<br>— (passou de primeira: teste de proteção)<br>`7bf13bc` (rotulado `test:`, mas é o verde: altera `Pedido`, `ResultadoRodada` e o repositório) | |
 
-**(\*) Desvio no ciclo da dupla B (RN-05 e RN-06).** O commit `6d0768c` ("feat: RN-06 desempate pelo menor nome") implementou de uma vez o total da RN-05 (frete, `BigDecimal`, arredondamento por linha) e o desempate da RN-06. Para a RN-05 o vermelho já existia (`cf59429`). Para a RN-06 o `test:` (`71c9a19`) foi escrito antes, mas entrou na `dev` só depois do `feat:` (PR #28). Por isso os testes da RN-06 passaram de primeira na `dev`: eles servem como teste de proteção, e não como especificação. O histórico já publicado não foi reescrito.
-
-**Caracterizações substituídas (dupla B).** Os testes de caracterização que registravam o comportamento errado do legado foram apagados no commit `test:` da regra que corrige esse comportamento: `freteIgnoradoNaEscolha` em `cf59429` (RN-05), `skuAusenteCustaZeroEVence` e `excecaoEErrorDoMercadoSaoEngolidos` em `8561d35` (RN-04), `loteEntregueAoMercadoEhMutavel` em `b42ae64` (RN-03) e `empateVencePrimeiroDaLista` em `bdfd8f9` (RN-06).
-
 **Fechamento da rodada (RN-10).** O primeiro ciclo especificou a pré-condição, as tentativas de gravação e o encerramento mesmo quando o repositório falha. O segundo ciclo passou a usar o nome e o frete da cotação confirmada e reforçou a verificação da ordem de gravação por comprador. [PR #19](https://github.com/TiagoTeixeira-2005/Trabalho_Pratico_TPPE/pull/19) · [PR #25](https://github.com/TiagoTeixeira-2005/Trabalho_Pratico_TPPE/pull/25)
 
 ## 4. Defesas: técnica, lugar, ataque e teste
@@ -102,7 +97,7 @@ _Defesa em excesso também é defeito. Cite pelo menos três lugares onde o grup
 
 ## 6. Decisões difíceis e divergências do grupo
 
-_Pelo menos duas decisões em que houve discordância, as alternativas e o critério usado._
+A dupla B (João Carlos e Leonardo) tinha feito o ciclo de TDD errado, o que gerou conflitos. Ao invés de seguir com test -> feature -> refactor, eles haviam feito primeiro a feature e depois o test.
 
 ## 7. Limitações conhecidas
 
