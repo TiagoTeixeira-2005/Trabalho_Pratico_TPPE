@@ -247,6 +247,34 @@ public class CotacaoTest {
         assertEquals(new BigDecimal("18.00"), cotacoes.get(0).total());
     }
 
+    @Test
+    public void chaveExtraComPrecoNuloEhIgnorada() {
+        Map<String, BigDecimal> precos = new java.util.HashMap<>();
+        precos.put("ARROZ", new BigDecimal("5.00"));
+        precos.put("FEIJAO", new BigDecimal("8.00"));
+        precos.put("MIL-0001", null);
+        MercadoFalso mercado = new MercadoFalso("Mercado", precos, "0.00", "P1");
+
+        List<CotacaoValida> cotacoes = avaliador.avaliar(List.of(mercado),
+                loteDe(Map.of("ARROZ", 2, "FEIJAO", 1)));
+
+        assertEquals(1, cotacoes.size());
+    }
+
+    @Test
+    public void chaveExtraNulaEhIgnorada() {
+        Map<String, BigDecimal> precos = new java.util.HashMap<>();
+        precos.put("ARROZ", new BigDecimal("5.00"));
+        precos.put("FEIJAO", new BigDecimal("8.00"));
+        precos.put(null, new BigDecimal("1.00"));
+        MercadoFalso mercado = new MercadoFalso("Mercado", precos, "0.00", "P1");
+
+        List<CotacaoValida> cotacoes = avaliador.avaliar(List.of(mercado),
+                loteDe(Map.of("ARROZ", 2, "FEIJAO", 1)));
+
+        assertEquals(1, cotacoes.size());
+    }
+
     private MercadoFalso mercadoValido(String nome) {
         return new MercadoFalso(nome,
                 Map.of("ARROZ", new BigDecimal("5.00"), "FEIJAO", new BigDecimal("8.00")), "0.00", "P1");
