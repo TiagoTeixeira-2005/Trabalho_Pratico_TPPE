@@ -1,7 +1,7 @@
 # Relatório do grupo: Compras Coletivas de Supermercado
 
-**Grupo:** _(nome do grupo)_
-**Integrantes (8):** _(nome, matrícula, @usuário no Git)_
+**Grupo:** _Go TPPEing_
+**Integrantes (8):** 
 
 | Nome | Matrícula | @usuário no Git |
 |------|-----------|-----------------|
